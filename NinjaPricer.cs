@@ -17,7 +17,14 @@ namespace NinjaPricer;
 public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
 {
     private string NinjaDirectory;
-    private CollectiveApiData CollectedData => _downloader.CollectedData;
+    private CollectiveApiData CollectedData
+    {
+        get
+        {
+            var prices = _downloader.CollectedData;
+            return prices?.League == Settings.DataSourceSettings.League.Value ? prices : null;
+        }
+    }
     private const string CustomUniqueArtMappingPath = "uniqueArtMapping.json";
     private const string DefaultUniqueArtMappingPath = "uniqueArtMapping.default.json";
     internal const string DefaultWav = "default.wav";
@@ -35,6 +42,7 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
         Directory.CreateDirectory(NinjaDirectory);
 
         UpdateLeagueList();
+        SyncCurrentLeague(reloadPrices: false);
         _downloader.StartDataReload(Settings.DataSourceSettings.League.Value, false);
 
         Settings.DataSourceSettings.ReloadPrices.OnPressed += () => _downloader.StartDataReload(Settings.DataSourceSettings.League.Value, true);
@@ -110,7 +118,7 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
         SyncCurrentLeague();
     }
 
-    private void SyncCurrentLeague()
+    private void SyncCurrentLeague(bool reloadPrices = true)
     {
         if (Settings.DataSourceSettings.SyncCurrentLeague)
         {
@@ -125,7 +133,10 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
                 if (Settings.DataSourceSettings.League.Value != playerLeague)
                 {
                     Settings.DataSourceSettings.League.Value = playerLeague;
-                    _downloader.StartDataReload(Settings.DataSourceSettings.League.Value, false);
+                    FormattedItemList.Clear();
+                    FormattedInventoryItemList.Clear();
+                    if (reloadPrices)
+                        _downloader.StartDataReload(playerLeague, false);
                 }
             }
         }

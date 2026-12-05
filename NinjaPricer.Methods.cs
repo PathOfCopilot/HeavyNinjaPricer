@@ -51,8 +51,8 @@ public partial class NinjaPricer
         { "Chance Shard", "Orb of Chance" },
     };
 
-    private double DivinePrice => _downloader.CollectedData?.DivineToExaltedRate ?? 0;
-    private double ChaosPrice => _downloader.CollectedData?.ChaosToExaltedRate ?? 0;
+    private double DivinePrice => CollectedData?.DivineToExaltedRate ?? 0;
+    private double ChaosPrice => CollectedData?.ChaosToExaltedRate ?? 0;
 
     private List<NormalInventoryItem> GetInventoryItems()
     {
@@ -197,8 +197,7 @@ public partial class NinjaPricer
 
             var selectedLeague = Settings.DataSourceSettings.League.Value;
             var prices = CollectedData;
-            var isSelectedLeague = prices?.League == selectedLeague;
-            if (prices != null && (!normalizeForRunestone || isSelectedLeague))
+            if (prices != null)
                 ApplyPrice(item, prices);
 
             if (!allowLeagueFallback || IsPositivePrice(item.PriceData.MinChaosValue) ||
@@ -210,7 +209,7 @@ public partial class NinjaPricer
             if (!IsPositivePrice(item.PriceData.MinChaosValue))
                 return;
 
-            if (normalizeForRunestone && isSelectedLeague)
+            if (normalizeForRunestone && prices != null)
             {
                 // Both quotes enter the planner in Standard ex. Convert through the source
                 // league's Divine rate before applying the Standard rate.

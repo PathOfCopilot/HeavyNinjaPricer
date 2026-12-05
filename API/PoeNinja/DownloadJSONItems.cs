@@ -119,6 +119,9 @@ public class DataDownloader
             finally
             {
                 Interlocked.Exchange(ref _updating, 0);
+                var selectedLeague = Settings.DataSourceSettings.League.Value;
+                if (!string.IsNullOrEmpty(selectedLeague) && selectedLeague != league)
+                    StartDataReload(selectedLeague, false);
             }
         });
     }
