@@ -20,6 +20,8 @@ Item that have multiple variants show a range between the lowest and highest cos
 
 On startup and when reloading the sound list, NinjaPricer restores missing WAV files from the plugin assembly into `config/NinjaPricer/CurrencySounds` and `config/NinjaPricer/UniqueSounds`. You can replace or add files in those folders and their subfolders. A WAV for a unique in the main configuration folder takes precedence over the included version.
 
+Currency sounds use short English folders such as `Currency`, `Runes`, `Tablets`, and `Ritual`. NinjaPricer moves the older folders to these names before restoring any missing sounds. If two files have the same destination, the file already at the destination stays active and the other is kept in `config/NinjaPricer/SoundConflicts`.
+
 Currency, precursor tablets, and Expedition Logbooks select a WAV by their base names. Unique drops use their identified name or the sole possible name from their item art. The included 30 uniques were selected using the Forbidden Rites market.
 
 All alerts share the existing volume and Exalted Orb threshold. The selected market's quote takes priority. If Standard has no quote, the threshold uses the current league's fallback quote in that league's Exalted Orbs. The overlay marks that quote with `[L]`. A drop without a positive quote stays silent. Tablet prices are matched by rarity, and Expedition Logbook uses the market's single quote. **Play Currency Sounds** controls the included named sound packs. A matching WAV replaces the default alert. Enable **Play Default Sound With Currency Sounds** to also hear the default sound on a priced drop without a matching WAV. A named alert plays once per ground drop.

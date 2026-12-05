@@ -125,6 +125,9 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
         var directory = Path.Join(ConfigDirectory, directoryName);
         try
         {
+            if (directoryName == CurrencySoundCatalog.DirectoryName)
+                CurrencySoundCatalog.MigrateCurrencyFolders(directory);
+
             using var pack = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName)
                              ?? throw new InvalidDataException($"The embedded sound pack {resourceName} is missing.");
             CurrencySoundCatalog.RestoreMissingSounds(directory, pack);
