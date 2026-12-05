@@ -1,5 +1,6 @@
-# NinjaPricer
-ExileCore2 Plugin for instant price checking. Originally made by https://github.com/DetectiveSquirrel/
+# Heavy Ninja Pricer
+
+Heavy Ninja Pricer is a customized build of [NinjaPricer](https://github.com/exCore2/NinjaPricer) for Path of Exile 2 and ExileCore2 on .NET 10. The original plugin was created by [DetectiveSquirrel](https://github.com/DetectiveSquirrel).
 
 What does it do?
 This plugin downloads public price data.
