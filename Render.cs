@@ -121,6 +121,7 @@ public partial class NinjaPricer
         StashTabValue = 0;
         InventoryTabValue = 0;
         HoveredItem = null;
+        HoveredItemTooltipRect = null;
         SyncCurrentLeague();
 
         if (_downloader.ActiveLeague == null)
@@ -663,7 +664,7 @@ public partial class NinjaPricer
         var drawBox = new RectangleF(box.X, barTopY, box.Width, h);
 
         (containerBox ?? default).Contains(ref drawBox, out var contains);
-        if (containerBox != null && !contains || drawBox.Intersects(HoveredItem?.Element?.Tooltip?.GetClientRectCache ?? default)) return;
+        if (containerBox != null && !contains || (HoveredItemTooltipRect?.Intersects(drawBox) ?? false)) return;
         var overlayColors = GetOverlayColors(item.PriceData.MinChaosValue);
         Graphics.DrawBox(drawBox, backgroundColor ?? overlayColors.BackgroundColor);
         var textPosition = new Vector2(drawBox.Center.X, drawBox.Center.Y - ImGui.GetTextLineHeight() / 2);
@@ -780,12 +781,39 @@ public partial class NinjaPricer
         if (!Settings.GroundItemSettings.PriceItemsOnGround && !Settings.UniqueIdentificationSettings.ShowRealUniqueNameOnGround &&
             !Settings.GroundItemSettings.PriceHeistRewards && !(sounds.Enabled && (_soundFiles.Count > 1 ||
                 sounds.PlayCurrencySounds && (_currencySoundFiles.Count != 0 || _uniqueSoundFiles.Count != 0)))) return;
+
+        if (GameController.IngameState.IngameUi.FullscreenPanels.Any(panel => panel.IsVisible))
+        {
+            if (sounds.Enabled)
+            {
+                foreach (var (item, processingType, _, worldItemId) in _groundItems.Value)
+                {
+                    if (processingType == GroundItemProcessingType.WorldItem)
+                        ProcessDropSound(item, worldItemId);
+                }
+            }
+
+            return;
+        }
+
         //this window allows us to change the size of the text we draw to the background list
         //yeah, it's weird
         ImGui.Begin("lmao",
             ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav);
+        try
+        {
+            DrawGroundItems();
+        }
+        finally
+        {
+            ImGui.End();
+        }
+    }
+
+    private void DrawGroundItems()
+    {
         var drawList = ImGui.GetBackgroundDrawList();
-        var tooltipRect = HoveredItem?.Element.AsObject<HoverItemIcon>()?.Tooltip?.GetClientRect() ?? new RectangleF(0, 0, 0, 0);
+        var tooltipRect = HoveredItemTooltipRect ?? RectangleF.Empty;
         var leftPanelRect = GameController.IngameState.IngameUi.OpenLeftPanel.Address != 0
                                 ? GameController.IngameState.IngameUi.OpenLeftPanel.GetClientRectCache
                                 : RectangleF.Empty;
@@ -833,13 +861,25 @@ public partial class NinjaPricer
 
                             void DrawOnItemLabel(float scale, string text, Color backgroundColor, Color textColor)
                             {
+                                // ImGui aborts on invalid font sizes from transient ground labels.
+                                if (!(scale > 0) || !float.IsFinite(scale))
+                                    return;
+
                                 ImGui.PushFont(null, ImGui.GetStyle().FontSizeBase * scale);
-                                var newTextSize = ImGui.CalcTextSize(text);
-                                var textPosition = box.Center - newTextSize / 2;
-                                var rectPosition = new Vector2(textPosition.X, box.Top + 1);
-                                drawList.AddRectFilled(rectPosition, rectPosition + new Vector2(newTextSize.X, box.Height - 2), backgroundColor.ToImgui());
-                                drawList.AddText(textPosition, textColor.ToImgui(), text);
-                                ImGui.PopFont();
+                                try
+                                {
+                                    var newTextSize = ImGui.CalcTextSize(text);
+                                    var textPosition = box.Center - newTextSize / 2;
+                                    var (backgroundLeft, backgroundRight) = Settings.UniqueIdentificationSettings.BackgroundCoversWholeLabel
+                                        ? (box.Left + 1, box.Right - 1)
+                                        : (textPosition.X, textPosition.X + newTextSize.X);
+                                    drawList.AddRectFilled(new Vector2(backgroundLeft, box.Top + 1), new Vector2(backgroundRight, box.Bottom - 1), backgroundColor.ToImgui());
+                                    drawList.AddText(textPosition, textColor.ToImgui(), text);
+                                }
+                                finally
+                                {
+                                    ImGui.PopFont();
+                                }
                             }
 
                             if (item.UniqueNameCandidates.Any())
@@ -892,10 +932,7 @@ public partial class NinjaPricer
                     break;
                 }
             }
-                
         }
-        
-        ImGui.End();
     }
 
     private bool TryGetArtifactPrice(CustomItem item, out double amount, out string artifactName)

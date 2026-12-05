@@ -12,12 +12,15 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Windows.Forms;
+using RectangleF = ExileCore2.Shared.RectangleF;
 
 namespace NinjaPricer;
 
 public partial class NinjaPricer
 {
     private CustomItem _inspectedItem;
+    private Element _tooltipShownWhileAltHeld;
 
     private static readonly Dictionary<string, string> ShardMapping = new()
     {
@@ -75,6 +78,7 @@ public partial class NinjaPricer
         try
         {
             var uiHover = GameController.Game.IngameState.UIHover;
+            HoveredItemTooltipRect = GetHoveredTooltipRect(uiHover);
             if (uiHover.Address != 0 && uiHover.AsObject<HoverItemIcon>().ToolTipType != ToolTipType.ItemInChat)
             {
                 var inventoryItemIcon = uiHover.AsObject<NormalInventoryItem>();
@@ -97,12 +101,37 @@ public partial class NinjaPricer
                 }
             }
 
-            HoveredItemTooltipRect = HoveredItem?.Element?.Tooltip?.GetClientRectCache;
+            HoveredItemTooltipRect ??= HoveredItem?.Element?.Tooltip?.GetClientRectCache;
         }
         catch (Exception ex)
         {
             DebugWindow.LogError($"Failed to get the hovered item: {ex}");
         }
+    }
+
+    private RectangleF? GetHoveredTooltipRect(Element uiHover)
+    {
+        // The advanced tooltip can stay on the original item while the cursor moves.
+        var altHeld = Input.IsKeyDown(Keys.Menu);
+        var tooltip = altHeld && _tooltipShownWhileAltHeld is { Address: not 0, IsVisible: true } heldTooltip
+            ? heldTooltip
+            : FindShownTooltip(uiHover);
+        _tooltipShownWhileAltHeld = altHeld ? tooltip : null;
+
+        if (tooltip == null)
+            return null;
+
+        var rect = tooltip.GetClientRect();
+        return rect.Width > 0 && rect.Height > 0 ? rect : null;
+    }
+
+    private Element FindShownTooltip(Element uiHover)
+    {
+        var hovered = uiHover is { Address: not 0, IsValid: true }
+            ? uiHover
+            : GameController.IngameState.UIHoverElement;
+        var tooltip = hovered is { Address: not 0, IsValid: true } ? hovered.Tooltip : null;
+        return tooltip is { Address: not 0, IsVisible: true } ? tooltip : null;
     }
 
     private void GetValue(IEnumerable<CustomItem> items, bool allowLeagueFallback = false)
