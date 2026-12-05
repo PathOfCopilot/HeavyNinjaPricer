@@ -366,6 +366,9 @@ public class SoundNotificationSettings
 
     [Menu(null, "Use a matching currency WAV when the selected market price meets the Exalted Orb threshold")]
     public ToggleNode PlayCurrencySounds { get; set; } = new ToggleNode(true);
+
+    [Menu(null, "Keep the default alert for drops without a named WAV when currency sounds are active")]
+    public ToggleNode PlayDefaultSoundWithCurrencySounds { get; set; } = new ToggleNode(false);
 }
 
 public enum PriceOverlayVertical

@@ -46,7 +46,7 @@ public partial class NinjaPricer
     private CollectiveApiData _groundPrices;
     private CollectiveApiData _groundChallengePrices;
     private readonly Dictionary<uint, bool> _soundPlayedTracker = new Dictionary<uint, bool>();
-    private readonly HashSet<uint> _currencySoundPlayedTracker = new();
+    private readonly HashSet<(uint WorldItemId, uint ItemId)> _currencySoundPlayedTracker = new();
 
     public NinjaPricer()
     {
@@ -84,7 +84,7 @@ public partial class NinjaPricer
                     GetValue(customItem, allowLeagueFallback: true);
                 }
 
-                result.Add(new ItemOnGround(customItem, GroundItemProcessingType.WorldItem, description.ClientRect));
+                result.Add(new ItemOnGround(customItem, GroundItemProcessingType.WorldItem, description.ClientRect, description.Entity.Id));
             }
         }
         result.AddRange(_slowGroundItems.Value);
@@ -733,22 +733,24 @@ public partial class NinjaPricer
         return text;
     }
 
-    private void ProcessDropSound(CustomItem item)
+    private void ProcessDropSound(CustomItem item, uint worldItemId)
     {
         var sounds = Settings.SoundNotificationSettings;
-        if (!sounds.Enabled || _currencySoundPlayedTracker.Contains(item.EntityId) ||
-            _soundPlayedTracker.ContainsKey(item.EntityId)) return;
+        var dropKey = (worldItemId, item.EntityId);
+        if (!sounds.Enabled || _currencySoundPlayedTracker.Contains(dropKey)) return;
 
         var price = item.PriceData;
         var aboveThreshold = CurrencySoundCatalog.MeetsPriceThreshold(
             price.MaxChaosValue, price.FallbackChaosRate.HasValue, sounds.ValueThreshold.Value);
-        if (aboveThreshold && sounds.PlayCurrencySounds && item.EntityId != 0 &&
+        if (aboveThreshold && sounds.PlayCurrencySounds && dropKey != default &&
             CurrencySoundCatalog.Find(_currencySoundFiles, item.BaseName) is { } currencyFile &&
             TryPlayDropSound(currencyFile))
         {
-            _currencySoundPlayedTracker.Add(item.EntityId);
+            _currencySoundPlayedTracker.Add(dropKey);
             return;
         }
+
+        if (_soundPlayedTracker.ContainsKey(item.EntityId)) return;
 
         var matchingUniqueFile = item.UniqueNameCandidates
             .DefaultIfEmpty(item.UniqueName)
@@ -757,12 +759,18 @@ public partial class NinjaPricer
             .FirstOrDefault(path => path != null);
         if (!aboveThreshold && !(sounds.PlayCustomSoundsIfBelowThreshold && matchingUniqueFile != null)) return;
 
+        var playDefault = CurrencySoundCatalog.ShouldPlayDefaultSound(
+            sounds.PlayCurrencySounds, _currencySoundFiles.Count != 0, sounds.PlayDefaultSoundWithCurrencySounds);
+        if (!playDefault && matchingUniqueFile == null) return;
+
         _soundPlayedTracker.TryAdd(item.EntityId, true);
         if (matchingUniqueFile != null)
         {
             if (TryPlayDropSound(matchingUniqueFile)) return;
             LogError($"Unable to find {matchingUniqueFile}. Reload the sound list to update your preferences.");
         }
+
+        if (!playDefault) return;
 
         var defaultFile = Path.Join(ConfigDirectory, DefaultWav);
         if (!TryPlayDropSound(defaultFile))
@@ -797,14 +805,14 @@ public partial class NinjaPricer
         var rightPanelRect = GameController.IngameState.IngameUi.OpenRightPanel.Address != 0
                                  ? GameController.IngameState.IngameUi.OpenRightPanel.GetClientRectCache
                                  : RectangleF.Empty;
-        foreach (var (item, processingType, clientRect) in _groundItems.Value)
+        foreach (var (item, processingType, clientRect, worldItemId) in _groundItems.Value)
         {
             var box = clientRect ?? item.Element.GetClientRect();
             switch (processingType)
             {
                 case GroundItemProcessingType.WorldItem:
                 {
-                    ProcessDropSound(item);
+                    ProcessDropSound(item, worldItemId);
 
                     if (!tooltipRect.Intersects(box) && !leftPanelRect.Intersects(box) && !rightPanelRect.Intersects(box))
                     {
@@ -961,4 +969,4 @@ public partial class NinjaPricer
     }
 }
 
-internal record ItemOnGround(CustomItem Item, GroundItemProcessingType Type, RectangleF? ClientRect);
+internal record ItemOnGround(CustomItem Item, GroundItemProcessingType Type, RectangleF? ClientRect, uint WorldItemId = 0);

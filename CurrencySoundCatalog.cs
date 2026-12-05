@@ -30,6 +30,11 @@ internal static class CurrencySoundCatalog
         return !isFallback && double.IsFinite(priceExalted) && priceExalted > 0 && priceExalted >= thresholdExalted;
     }
 
+    internal static bool ShouldPlayDefaultSound(bool currencyAlertsEnabled, bool hasCurrencySounds, bool playDefaultWithCurrencySounds)
+    {
+        return !currencyAlertsEnabled || !hasCurrencySounds || playDefaultWithCurrencySounds;
+    }
+
     internal static string Find(IReadOnlyDictionary<string, string> files, string baseName)
     {
         if (string.IsNullOrEmpty(baseName)) return null;
