@@ -98,6 +98,7 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
 
     private void ReloadSoundList()
     {
+        Directory.CreateDirectory(ConfigDirectory);
         var defaultFilePath = Path.Join(ConfigDirectory, DefaultWav);
         if (!File.Exists(defaultFilePath))
         {
@@ -111,9 +112,21 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
             .DistinctBy(x => x.Item1, StringComparer.InvariantCultureIgnoreCase)
             .ToDictionary(x => x.Item1, x => x.x, StringComparer.InvariantCultureIgnoreCase);
 
+        var currencySoundsDirectory = Path.Join(ConfigDirectory, CurrencySoundCatalog.DirectoryName);
         try
         {
-            _currencySoundFiles = CurrencySoundCatalog.Load(Path.Join(ConfigDirectory, CurrencySoundCatalog.DirectoryName));
+            using var pack = Assembly.GetExecutingAssembly().GetManifestResourceStream(CurrencySoundCatalog.EmbeddedPackName)
+                             ?? throw new InvalidDataException("The embedded currency sound pack is missing.");
+            CurrencySoundCatalog.RestoreMissingSounds(currencySoundsDirectory, pack);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            LogError($"Unable to restore missing currency alert sounds: {ex.Message}");
+        }
+
+        try
+        {
+            _currencySoundFiles = CurrencySoundCatalog.Load(currencySoundsDirectory);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -1,12 +1,52 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 
 namespace NinjaPricer;
 
 internal static class CurrencySoundCatalog
 {
     internal const string DirectoryName = "CurrencySounds";
+    internal const string EmbeddedPackName = "CurrencySounds.zip";
+
+    internal static void RestoreMissingSounds(string directory, Stream pack)
+    {
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)) + Path.DirectorySeparatorChar;
+        using var archive = new ZipArchive(pack, ZipArchiveMode.Read, leaveOpen: true);
+        foreach (var entry in archive.Entries)
+        {
+            if (!entry.Name.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)) continue;
+
+            var destination = Path.GetFullPath(Path.Combine(root, entry.FullName));
+            if (!destination.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"Invalid currency sound location: {entry.FullName}");
+            if (File.Exists(destination)) continue;
+
+            var parent = Path.GetDirectoryName(destination);
+            Directory.CreateDirectory(parent);
+            var temporary = Path.Combine(parent, $"{Guid.NewGuid():N}.tmp");
+            try
+            {
+                using (var input = entry.Open())
+                using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    input.CopyTo(output);
+
+                try
+                {
+                    File.Move(temporary, destination);
+                }
+                catch (IOException) when (File.Exists(destination))
+                {
+                    // Another reload or the user already supplied the sound.
+                }
+            }
+            finally
+            {
+                File.Delete(temporary);
+            }
+        }
+    }
 
     internal static Dictionary<string, string> Load(string directory)
     {
