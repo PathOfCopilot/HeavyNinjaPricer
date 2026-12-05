@@ -56,8 +56,7 @@ public partial class NinjaPricer
 
     private List<ItemOnGround> GetItemsOnGround(List<ItemOnGround> previousValue)
     {
-        var prices = CollectedData;
-        var fallbackPrices = _downloader.ChallengeData;
+        var (prices, fallbackPrices) = _downloader.GetPrices();
         var pricesChanged = _groundPrices != prices || _groundChallengePrices != fallbackPrices;
         _groundPrices = prices;
         _groundChallengePrices = fallbackPrices;
@@ -77,17 +76,15 @@ public partial class NinjaPricer
                 var isNewItem = customItem == null;
                 customItem ??= new CustomItem(groundItemEntity, description.Label);
                 if (isNewItem || pricesChanged)
-                {
-                    if (!isNewItem)
-                        customItem.PriceData = new RelevantPriceData();
-
                     GetValue(customItem, allowLeagueFallback: true);
-                }
 
                 result.Add(new ItemOnGround(customItem, GroundItemProcessingType.WorldItem, description.ClientRect, description.Entity.Id));
             }
         }
-        result.AddRange(_slowGroundItems.Value);
+        var slowGroundItems = _slowGroundItems.Value;
+        if (pricesChanged)
+            GetValue(slowGroundItems.Select(x => x.Item), allowLeagueFallback: true);
+        result.AddRange(slowGroundItems);
         foreach (var id in _soundPlayedTracker.Keys.Except(result.Select(x => x.Item.EntityId)).ToList())
         {
             _soundPlayedTracker.Remove(id);
@@ -124,6 +121,21 @@ public partial class NinjaPricer
         StashTabValue = 0;
         InventoryTabValue = 0;
         HoveredItem = null;
+        SyncCurrentLeague();
+
+        if (_downloader.ActiveLeague == null)
+            return;
+
+        // Check the refresh timer even while the active market's prices are loading.
+        if (Settings.DataSourceSettings.AutoReload && Settings.DataSourceSettings.LastUpdateTime.AddMinutes(Settings.DataSourceSettings.ReloadPeriod.Value) < DateTime.Now)
+        {
+            _downloader.StartDataReload(forceRefresh: true);
+            Settings.DataSourceSettings.LastUpdateTime = DateTime.Now;
+        }
+
+        if (CollectedData == null)
+            return;
+
         if (_inspectedItem != null)
         {
             GameController.InspectObject(_inspectedItem, "Ninja pricer hovered item");
@@ -139,23 +151,10 @@ public partial class NinjaPricer
 
         #endregion
 
-        // only update if the time between last update is more than AutoReloadTimer interval
-        if (Settings.DataSourceSettings.AutoReload && Settings.DataSourceSettings.LastUpdateTime.AddMinutes(Settings.DataSourceSettings.ReloadPeriod.Value) < DateTime.Now)
-        {
-            _downloader.StartDataReload(Settings.DataSourceSettings.League.Value, true);
-            Settings.DataSourceSettings.LastUpdateTime = DateTime.Now;
-        }
-
-        if (CollectedData == null)
-        {
-            //nothing loaded yet, don't waste time
-            return;
-        }
-
         if (Settings.DebugSettings.EnableDebugLogging) LogMessage($"{GetCurrentMethod()}.Loop() is Alive", 5, Color.LawnGreen);
 
         if (Settings.DebugSettings.EnableDebugLogging)
-            LogMessage($"{GetCurrentMethod()}: Selected League: {Settings.DataSourceSettings.League.Value}", 5, Color.White);
+            LogMessage($"{GetCurrentMethod()}: Active league market: {_downloader.ActiveLeague}", 5, Color.White);
 
         var tabType = StashPanel.VisibleStash?.InvType;
 

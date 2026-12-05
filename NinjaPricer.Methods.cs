@@ -174,6 +174,7 @@ public partial class NinjaPricer
 
     private (double? ExaltedValue, bool IsLeague) GetRunestoneRewardQuote(BaseItemType reward)
     {
+        SyncCurrentLeague();
         return reward == null ? default : GetRunestoneRewardQuote(new CustomItem(reward));
     }
 
@@ -192,17 +193,15 @@ public partial class NinjaPricer
     {
         try
         {
+            item.PriceData = new RelevantPriceData();
             if (Settings.ValuationDisablingSettings.IsValuationDisabled(item.ItemType))
                 return;
 
-            var selectedLeague = Settings.DataSourceSettings.League.Value;
-            var prices = CollectedData;
+            var (prices, fallbackPrices) = _downloader.GetPrices();
             if (prices != null)
                 ApplyPrice(item, prices);
 
-            if (!allowLeagueFallback || IsPositivePrice(item.PriceData.MinChaosValue) ||
-                selectedLeague != DataDownloader.StandardLeague ||
-                _downloader.ChallengeData is not { } fallbackPrices)
+            if (!allowLeagueFallback || fallbackPrices == null || IsPositivePrice(item.PriceData.MinChaosValue))
                 return;
 
             ApplyPrice(item, fallbackPrices);

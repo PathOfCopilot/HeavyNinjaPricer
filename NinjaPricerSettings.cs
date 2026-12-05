@@ -48,10 +48,7 @@ public class DataSourceSettings
 
     public RangeNode<int> ItemUpdatePeriodMs { get; set; } = new(250, 1, 2000);
 
-    public ListNode League { get; set; } = new();
-
-    public ToggleNode SyncCurrentLeague { get; set; } = new(true);
-
+    [Menu("Reload Prices", "Prices follow the active character's league.")]
     [JsonIgnore]
     public ButtonNode ReloadPrices { get; set; } = new();
 

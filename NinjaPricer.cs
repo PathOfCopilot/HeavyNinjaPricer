@@ -9,7 +9,6 @@ using ExileCore2.PoEMemory.MemoryObjects;
 using ExileCore2.PoEMemory.Models;
 using Newtonsoft.Json;
 using NinjaPricer.API.PoeNinja;
-using NinjaPricer.API.PoeNinja.Models;
 using CollectiveApiData = NinjaPricer.API.PoeNinja.CollectiveApiData;
 
 namespace NinjaPricer;
@@ -17,14 +16,7 @@ namespace NinjaPricer;
 public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
 {
     private string NinjaDirectory;
-    private CollectiveApiData CollectedData
-    {
-        get
-        {
-            var prices = _downloader.CollectedData;
-            return prices?.League == Settings.DataSourceSettings.League.Value ? prices : null;
-        }
-    }
+    private CollectiveApiData CollectedData => _downloader.GetPrices().Primary;
     private const string CustomUniqueArtMappingPath = "uniqueArtMapping.json";
     private const string DefaultUniqueArtMappingPath = "uniqueArtMapping.default.json";
     internal const string DefaultWav = "default.wav";
@@ -43,11 +35,13 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
         NinjaDirectory = Path.Join(DirectoryFullName, "NinjaData");
         Directory.CreateDirectory(NinjaDirectory);
 
-        UpdateLeagueList();
-        SyncCurrentLeague(reloadPrices: false);
-        _downloader.StartDataReload(Settings.DataSourceSettings.League.Value, false);
+        SyncCurrentLeague();
 
-        Settings.DataSourceSettings.ReloadPrices.OnPressed += () => _downloader.StartDataReload(Settings.DataSourceSettings.League.Value, true);
+        Settings.DataSourceSettings.ReloadPrices.OnPressed += () =>
+        {
+            SyncCurrentLeague();
+            _downloader.StartDataReload(forceRefresh: true);
+        };
         Settings.UniqueIdentificationSettings.RebuildUniqueItemArtMappingBackup.OnPressed += () =>
         {
             var mapping = GetGameFileUniqueArtMapping();
@@ -60,7 +54,6 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
         {
             UniqueArtMapping = GetUniqueArtMapping();
         };
-        Settings.DataSourceSettings.SyncCurrentLeague.OnValueChanged += (_, _) => SyncCurrentLeague();
         CustomItem.InitCustomItem(this);
         Settings.DebugSettings.ResetInspectedItem.OnPressed += () =>
         {
@@ -68,12 +61,14 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
         };
         GameController.PluginBridge.SaveMethod("NinjaPrice.GetValue", (Entity e) =>
         {
+            SyncCurrentLeague();
             var customItem = new CustomItem(e, null);
             GetValue(customItem);
             return customItem.PriceData.MinChaosValue;
         });
         GameController.PluginBridge.SaveMethod("NinjaPrice.GetBaseItemTypeValue", (BaseItemType baseItemType) =>
         {
+            SyncCurrentLeague();
             var customItem = new CustomItem(baseItemType);
             GetValue(customItem);
             return customItem.PriceData.MinChaosValue;
@@ -157,28 +152,20 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
         SyncCurrentLeague();
     }
 
-    private void SyncCurrentLeague(bool reloadPrices = true)
+    private void SyncCurrentLeague()
     {
-        if (Settings.DataSourceSettings.SyncCurrentLeague)
-        {
-            var playerLeague = PlayerLeague;
-            if (playerLeague != null)
-            {
-                if (!Settings.DataSourceSettings.League.Values.Contains(playerLeague))
-                {
-                    Settings.DataSourceSettings.League.Values.Add(playerLeague);
-                }
+        var game = GameController?.Game;
+        var characterLeague = game is { IsInGameState: true } or { IsEscapeState: true }
+            ? GameController.IngameState?.ServerData?.League
+            : null;
+        if (!_downloader.SelectCharacterLeague(characterLeague))
+            return;
 
-                if (Settings.DataSourceSettings.League.Value != playerLeague)
-                {
-                    Settings.DataSourceSettings.League.Value = playerLeague;
-                    FormattedItemList.Clear();
-                    FormattedInventoryItemList.Clear();
-                    if (reloadPrices)
-                        _downloader.StartDataReload(playerLeague, false);
-                }
-            }
-        }
+        _inspectedItem = null;
+        FormattedItemList.Clear();
+        FormattedInventoryItemList.Clear();
+        ItemsToDrawList.Clear();
+        InventoryItemsToDrawList.Clear();
     }
 
     private Dictionary<string, List<string>> GetUniqueArtMapping()
@@ -258,59 +245,4 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
             .ToDictionary(x => x.Key, x => x.Names);
     }
 
-    private void UpdateLeagueList()
-    {
-        var leagueList = new HashSet<string>(StringComparer.InvariantCultureIgnoreCase);
-        var playerLeague = PlayerLeague;
-        if (playerLeague != null)
-        {
-            leagueList.Add(playerLeague);
-        }
-
-        try
-        {
-            var leagueListFromUrl = Utils.DownloadFromUrl("https://poe.ninja/poe2/api/data/index-state").Result;
-            var leagueData = JsonConvert.DeserializeObject<LeagueRoot>(leagueListFromUrl);
-            leagueList.UnionWith(leagueData.economyLeagues.Select(league => league.name));
-        }
-        catch (Exception ex)
-        {
-            LogError($"Failed to download the league list: {ex}");
-        }
-
-        leagueList.Add("Standard");
-        leagueList.Add("Hardcore");
-
-        if (!leagueList.Contains(Settings.DataSourceSettings.League.Value))
-        {
-            Settings.DataSourceSettings.League.Value = leagueList.MaxBy(x => x == playerLeague);
-        }
-
-        Settings.DataSourceSettings.League.SetListValues(leagueList.ToList());
-    }
-
-    private string PlayerLeague
-    {
-        get
-        {
-            var playerLeague = GameController.IngameState.ServerData.League;
-            if (string.IsNullOrWhiteSpace(playerLeague))
-            {
-                playerLeague = null;
-            }
-            else
-            {
-                if (playerLeague.StartsWith("HC SSF "))
-                {
-                    playerLeague = $"HC {playerLeague["HC SSF ".Length..]}";
-                }
-                else if (playerLeague.StartsWith("SSF "))
-                {
-                    playerLeague = playerLeague["SSF ".Length..];
-                }
-            }
-
-            return playerLeague;
-        }
-    }
 }

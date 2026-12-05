@@ -24,12 +24,15 @@ public class DataDownloader
         => $"{BaseUrl}/poe2/api/economy/stash/current/item/overview?league={Uri.EscapeDataString(league)}&type={type}";
 
     private int _updating;
+    private int _refreshingFallback;
     private DateTime _nextFallbackRefreshUtc;
+    private string _characterLeague;
+    private volatile CharacterMarket _market;
     private volatile CollectiveApiData _collectedData;
     private volatile CollectiveApiData _challengeData;
-    public CollectiveApiData CollectedData => _collectedData;
-    public CollectiveApiData ChallengeData => _challengeData;
+    internal string ActiveLeague => _market?.League;
 
+    private record CharacterMarket(string League, bool AllowFallback);
     private record EconomyLeague(string Id, string Name);
 
     private class LeagueMetadata
@@ -72,27 +75,67 @@ public class DataDownloader
         ("UniqueTablets", "UniqueTablets", (d, v) => d.UniqueTablets = v),
     };
 
-    public void StartDataReload(string league, bool forceRefresh)
+    internal (CollectiveApiData Primary, CollectiveApiData Fallback) GetPrices()
     {
-        log($"Getting data for {league}");
+        var market = _market;
+        var prices = _collectedData;
+        return (market != null && prices?.League == market.League ? prices : null,
+            market?.AllowFallback == true ? _challengeData : null);
+    }
+
+    internal bool SelectCharacterLeague(string characterLeague)
+    {
+        if (_characterLeague == characterLeague)
+            return false;
+
+        _characterLeague = characterLeague;
+        var league = characterLeague?.Trim();
+        var allowFallback = league == StandardLeague;
+        if (league?.StartsWith("HC SSF ", StringComparison.Ordinal) == true)
+            league = $"HC {league["HC SSF ".Length..]}";
+        else if (league?.StartsWith("SSF ", StringComparison.Ordinal) == true)
+            league = league["SSF ".Length..];
+
+        var previous = _market;
+        if (!IsValidLeague(league))
+        {
+            _market = null;
+            return previous != null;
+        }
+
+        if (previous?.League == league && previous.AllowFallback == allowFallback)
+            return false;
+
+        _market = new CharacterMarket(league, allowFallback);
+        StartDataReload(forceRefresh: false);
+        return true;
+    }
+
+    private static bool IsValidLeague(string league) =>
+        !string.IsNullOrWhiteSpace(league) && league is not "." and not ".." &&
+        league.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+
+    public void StartDataReload(bool forceRefresh)
+    {
+        var market = _market;
+        if (market == null)
+            return;
 
         if (Interlocked.CompareExchange(ref _updating, 1, 0) != 0)
-        {
-            log("Update is already in progress");
             return;
-        }
 
         Task.Run(async () =>
         {
+            bool IsCurrent() => ReferenceEquals(market, _market);
+            var league = market.League;
             try
             {
-                log("Gathering Data from Poe.Ninja.");
+                if (!IsCurrent())
+                    return;
 
-                if (league == StandardLeague && DateTime.UtcNow >= _nextFallbackRefreshUtc)
-                {
-                    _nextFallbackRefreshUtc = DateTime.UtcNow + FallbackRefreshPeriod;
-                    _ = RefreshFallbackPrices();
-                }
+                log($"Gathering data from poe.ninja for {league}.");
+                if (market.AllowFallback)
+                    _ = RefreshFallbackPrices(market);
 
                 var tryWebFirst = forceRefresh;
                 var metadataPath = Path.Join(DataDirectory, league, "meta.json");
@@ -101,11 +144,12 @@ public class DataDownloader
                     tryWebFirst = await IsLocalCacheStale(metadataPath);
                 }
 
-                var newData = await LoadLeagueData(league, tryWebFirst);
+                var newData = await LoadLeagueData(league, tryWebFirst, IsCurrent);
+                if (!IsCurrent() || newData == null)
+                    return;
+
                 if (newData.Currency?.Core != null || newData.DivineToExaltedRate > 0)
                     _collectedData = newData;
-                else if (CollectedData?.League != league)
-                    _collectedData = null;
 
                 new FileInfo(metadataPath).Directory?.Create();
                 await File.WriteAllTextAsync(metadataPath, JsonConvert.SerializeObject(new LeagueMetadata { LastLoadTime = DateTime.UtcNow }));
@@ -119,29 +163,37 @@ public class DataDownloader
             finally
             {
                 Interlocked.Exchange(ref _updating, 0);
-                var selectedLeague = Settings.DataSourceSettings.League.Value;
-                if (!string.IsNullOrEmpty(selectedLeague) && selectedLeague != league)
-                    StartDataReload(selectedLeague, false);
+                if (!IsCurrent())
+                    StartDataReload(forceRefresh: false);
             }
         });
     }
 
-    private async Task RefreshFallbackPrices()
+    private async Task RefreshFallbackPrices(CharacterMarket market)
     {
+        if (Interlocked.CompareExchange(ref _refreshingFallback, 1, 0) != 0)
+            return;
+
+        bool IsCurrent() => ReferenceEquals(market, _market);
+        var started = false;
         try
         {
+            if (!IsCurrent() || DateTime.UtcNow < _nextFallbackRefreshUtc)
+                return;
+
+            started = true;
+            _nextFallbackRefreshUtc = DateTime.UtcNow + FallbackRefreshPeriod;
             var fallbackDirectory = Path.Join(DataDirectory, StandardLeague, "fallback");
             var leagues = await LoadFromWebOrBackup<EconomyLeague[]>(
-                Path.Join(fallbackDirectory, "leagues.json"), LeagueListUrl, true);
+                Path.Join(fallbackDirectory, "leagues.json"), LeagueListUrl, true, IsCurrent);
 
-            if (leagues == null)
+            if (leagues == null || !IsCurrent())
                 return;
 
             // The documented economy endpoint lists the current challenge league first.
             var league = leagues.FirstOrDefault();
-            if (league == null || string.IsNullOrWhiteSpace(league.Id) ||
-                league.Id is StandardLeague or "Hardcore" or "." or ".." ||
-                league.Id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            if (!IsValidLeague(league?.Id) || league.Id is StandardLeague or "Hardcore" ||
+                league.Id.StartsWith("HC ", StringComparison.Ordinal))
             {
                 _challengeData = null;
                 return;
@@ -154,15 +206,28 @@ public class DataDownloader
             var leagueTag = string.Concat((league.Name ?? league.Id)
                 .Split(' ', StringSplitOptions.RemoveEmptyEntries)
                 .Select(word => char.ToUpperInvariant(word[0])));
-            _challengeData = await LoadLeagueData(league.Id, false, cacheDirectory, leagueTag);
+            var data = await LoadLeagueData(league.Id, false, IsCurrent, cacheDirectory, leagueTag);
+            if (IsCurrent() && data != null)
+                _challengeData = data;
         }
         catch (Exception ex)
         {
             DebugWindow.LogError($"Ninja pricer failed to reload challenge league prices: {ex}");
         }
+        finally
+        {
+            if (started && !IsCurrent())
+                _nextFallbackRefreshUtc = default;
+            Interlocked.Exchange(ref _refreshingFallback, 0);
+
+            var current = _market;
+            if (!ReferenceEquals(current, market) && current?.AllowFallback == true)
+                _ = RefreshFallbackPrices(current);
+        }
     }
 
-    private async Task<CollectiveApiData> LoadLeagueData(string league, bool tryWebFirst, string fallbackCacheDirectory = null, string leagueTag = null)
+    private async Task<CollectiveApiData> LoadLeagueData(
+        string league, bool tryWebFirst, Func<bool> isCurrent, string fallbackCacheDirectory = null, string leagueTag = null)
     {
         var newData = new CollectiveApiData { League = league, LeagueTag = leagueTag };
         var cacheDirectory = fallbackCacheDirectory ?? Path.Join(DataDirectory, league);
@@ -176,10 +241,11 @@ public class DataDownloader
         // Load exchange (currency) categories
         foreach (var (name, apiName, setter) in ExchangeCategories)
         {
+            if (!isCurrent()) return null;
             var cacheFile = Path.Join(cacheDirectory, $"{name}.json");
             var url = GetExchangeLink(league, apiName);
 
-            var data = await LoadFromWebOrBackup<ExchangeOverview>(cacheFile, url, ShouldDownloadFirst(cacheFile));
+            var data = await LoadFromWebOrBackup<ExchangeOverview>(cacheFile, url, ShouldDownloadFirst(cacheFile), isCurrent);
             if (data != null)
             {
                 setter(newData, data);
@@ -189,10 +255,11 @@ public class DataDownloader
         // Load stash (unique) categories
         foreach (var (name, apiName, setter) in StashCategories)
         {
+            if (!isCurrent()) return null;
             var cacheFile = Path.Join(cacheDirectory, $"{name}.json");
             var url = GetStashLink(league, apiName);
 
-            var data = await LoadFromWebOrBackup<StashOverview>(cacheFile, url, ShouldDownloadFirst(cacheFile));
+            var data = await LoadFromWebOrBackup<StashOverview>(cacheFile, url, ShouldDownloadFirst(cacheFile), isCurrent);
             if (data != null)
             {
                 setter(newData, data);
@@ -237,11 +304,11 @@ public class DataDownloader
         }
     }
 
-    private async Task<T> LoadFromWebOrBackup<T>(string backupFile, string url, bool tryWebFirst) where T : class
+    private async Task<T> LoadFromWebOrBackup<T>(string backupFile, string url, bool tryWebFirst, Func<bool> isCurrent) where T : class
     {
         var fileName = Path.GetFileName(backupFile);
 
-        if (tryWebFirst)
+        if (tryWebFirst && isCurrent())
         {
             var webData = await LoadFromWeb<T>(fileName, url, backupFile);
             if (webData != null) return webData;
@@ -250,7 +317,7 @@ public class DataDownloader
         var backupData = await LoadFromBackup<T>(fileName, backupFile);
         if (backupData != null) return backupData;
 
-        if (!tryWebFirst)
+        if (!tryWebFirst && isCurrent())
         {
             return await LoadFromWeb<T>(fileName, url, backupFile);
         }
