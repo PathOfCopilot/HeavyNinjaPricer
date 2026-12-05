@@ -46,6 +46,7 @@ public partial class NinjaPricer
     private CollectiveApiData _groundPrices;
     private CollectiveApiData _groundChallengePrices;
     private readonly Dictionary<uint, bool> _soundPlayedTracker = new Dictionary<uint, bool>();
+    private readonly HashSet<uint> _currencySoundPlayedTracker = new();
 
     public NinjaPricer()
     {
@@ -732,9 +733,58 @@ public partial class NinjaPricer
         return text;
     }
 
+    private void ProcessDropSound(CustomItem item)
+    {
+        var sounds = Settings.SoundNotificationSettings;
+        if (!sounds.Enabled || _currencySoundPlayedTracker.Contains(item.EntityId) ||
+            _soundPlayedTracker.ContainsKey(item.EntityId)) return;
+
+        var price = item.PriceData;
+        var aboveThreshold = CurrencySoundCatalog.MeetsPriceThreshold(
+            price.MaxChaosValue, price.FallbackChaosRate.HasValue, sounds.ValueThreshold.Value);
+        if (aboveThreshold && sounds.PlayCurrencySounds && item.EntityId != 0 &&
+            CurrencySoundCatalog.Find(_currencySoundFiles, item.BaseName) is { } currencyFile &&
+            TryPlayDropSound(currencyFile))
+        {
+            _currencySoundPlayedTracker.Add(item.EntityId);
+            return;
+        }
+
+        var matchingUniqueFile = item.UniqueNameCandidates
+            .DefaultIfEmpty(item.UniqueName)
+            .Where(name => !string.IsNullOrEmpty(name))
+            .Select(name => _soundFiles.GetValueOrDefault(name))
+            .FirstOrDefault(path => path != null);
+        if (!aboveThreshold && !(sounds.PlayCustomSoundsIfBelowThreshold && matchingUniqueFile != null)) return;
+
+        _soundPlayedTracker.TryAdd(item.EntityId, true);
+        if (matchingUniqueFile != null)
+        {
+            if (TryPlayDropSound(matchingUniqueFile)) return;
+            LogError($"Unable to find {matchingUniqueFile}. Reload the sound list to update your preferences.");
+        }
+
+        var defaultFile = Path.Join(ConfigDirectory, DefaultWav);
+        if (!TryPlayDropSound(defaultFile))
+            LogError($"Unable to find {defaultFile}. Reload the sound list to recreate it, or disable sound notifications.");
+    }
+
+    private bool TryPlayDropSound(string path)
+    {
+        if (!File.Exists(path)) return false;
+
+        if (!GameController.SoundController.HasSound(path))
+            GameController.SoundController.PreloadSound(path);
+
+        GameController.SoundController.PlaySound(path, Settings.SoundNotificationSettings.Volume);
+        return true;
+    }
+
     private void ProcessItemsOnGround()
     {
-        if (!Settings.GroundItemSettings.PriceItemsOnGround && !Settings.UniqueIdentificationSettings.ShowRealUniqueNameOnGround && !Settings.GroundItemSettings.PriceHeistRewards) return;
+        var sounds = Settings.SoundNotificationSettings;
+        if (!Settings.GroundItemSettings.PriceItemsOnGround && !Settings.UniqueIdentificationSettings.ShowRealUniqueNameOnGround &&
+            !Settings.GroundItemSettings.PriceHeistRewards && !(sounds.Enabled && sounds.PlayCurrencySounds && _currencySoundFiles.Count != 0)) return;
         //this window allows us to change the size of the text we draw to the background list
         //yeah, it's weird
         ImGui.Begin("lmao",
@@ -754,48 +804,7 @@ public partial class NinjaPricer
             {
                 case GroundItemProcessingType.WorldItem:
                 {
-                    if (Settings.SoundNotificationSettings.Enabled && 
-                        !_soundPlayedTracker.ContainsKey(item.EntityId))
-                    {
-                        var matchingCustomFile =
-                            item.UniqueNameCandidates.Any() ||
-                            !string.IsNullOrEmpty(item.UniqueName)
-                                ? item.UniqueNameCandidates
-                                    .DefaultIfEmpty(item.UniqueName)
-                                    .Select(x => _soundFiles.GetValueOrDefault(x))
-                                    .FirstOrDefault(x => x != null)
-                                : null;
-                        if ((item.PriceData.FallbackChaosRate == null && item.PriceData.MaxChaosValue >= Settings.SoundNotificationSettings.ValueThreshold) ||
-                            Settings.SoundNotificationSettings.PlayCustomSoundsIfBelowThreshold && matchingCustomFile != null)
-                        {
-                            if (_soundPlayedTracker.TryAdd(item.EntityId, true))
-                            {
-                                var defaultFile = Path.Join(ConfigDirectory, "default.wav");
-                                if (matchingCustomFile != null && !File.Exists(matchingCustomFile))
-                                {
-                                    LogError($"Unable to find {matchingCustomFile}. It was probably deleted. Reload the sound list to update your preferences");
-                                    matchingCustomFile = null;
-                                }
-
-                                var fileToPlay = matchingCustomFile ?? defaultFile;
-
-                                if (File.Exists(fileToPlay))
-                                {
-                                    if (!GameController.SoundController.HasSound(fileToPlay))
-                                    {
-                                        GameController.SoundController.PreloadSound(fileToPlay);
-                                    }
-
-                                    GameController.SoundController.PlaySound(fileToPlay, Settings.SoundNotificationSettings.Volume);
-                                }
-                                else if (fileToPlay == defaultFile)
-                                {
-                                    LogError(
-                                        $"Unable to find the default sound file ({defaultFile}) to play. Disable the sound notification feature, reload the sound list to let the plugin create it, or create it yourself");
-                                }
-                            }
-                        }
-                    }
+                    ProcessDropSound(item);
 
                     if (!tooltipRect.Intersects(box) && !leftPanelRect.Intersects(box) && !rightPanelRect.Intersects(box))
                     {

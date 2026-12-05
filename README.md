@@ -14,3 +14,7 @@ The plugin can also show the overall worth of a stash tab or inventory.
 
 Item that aren't available in the data show 0c as price.
 Item that have multiple variants show a range between the lowest and highest cost. The plugin can't differentiate between them.
+
+## Currency drop sounds
+
+Put named WAV files in `config/NinjaPricer/CurrencySounds`. Subfolders are supported. Reload the sound list or restart the overlay. **Play Currency Sounds** under **Sound Notification Settings** can turn these alerts off. The alert uses the displayed world item's base name and the existing alert volume and threshold in Exalted Orbs. Only prices from the selected market count toward this threshold. When a matching currency WAV exists, it replaces the default price alert. Currency alerts are tracked per area so the same item does not replay when its label leaves and re-enters view.

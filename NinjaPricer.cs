@@ -32,6 +32,7 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
     public Dictionary<string, List<string>> UniqueArtMapping = new Dictionary<string, List<string>>();
     private readonly DataDownloader _downloader = new DataDownloader();
     private Dictionary<string, string> _soundFiles = [];
+    private Dictionary<string, string> _currencySoundFiles = [];
 
     public override bool Initialise()
     {
@@ -83,6 +84,7 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
         Settings.SoundNotificationSettings.ResetEntityNotificationFlags.OnPressed += () =>
         {
             _soundPlayedTracker.Clear();
+            _currencySoundPlayedTracker.Clear();
         };
         Settings.SoundNotificationSettings.OpenConfigDirectory.OnPressed += () =>
         {
@@ -108,12 +110,22 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
             .Select(x => (Path.GetFileNameWithoutExtension(x), x))
             .DistinctBy(x => x.Item1, StringComparer.InvariantCultureIgnoreCase)
             .ToDictionary(x => x.Item1, x => x.x, StringComparer.InvariantCultureIgnoreCase);
+
+        try
+        {
+            _currencySoundFiles = CurrencySoundCatalog.Load(Path.Join(ConfigDirectory, CurrencySoundCatalog.DirectoryName));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogError($"Unable to reload currency alert sounds: {ex.Message}");
+        }
     }
 
     public override void AreaChange(AreaInstance area)
     {
         _inspectedItem = null;
         _soundPlayedTracker.Clear();
+        _currencySoundPlayedTracker.Clear();
         UniqueArtMapping = GetUniqueArtMapping();
         SyncCurrentLeague();
     }
