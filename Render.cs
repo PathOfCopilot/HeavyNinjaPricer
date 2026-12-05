@@ -712,6 +712,11 @@ public partial class NinjaPricer
         DrawWorthWidget("Yours\n", true, yourTradeWindowValue, textPosition, 2, Settings.VisualPriceSettings.FontColor, true, []);
     }
 
+    private static Color GetGroundPriceColor(RelevantPriceData price, Color defaultColor)
+    {
+        return price.ForbiddenRitesChaosRate != null ? Color.LightSkyBlue : defaultColor;
+    }
+
     private string FormatGroundPrice(RelevantPriceData price)
     {
         var showInChaos = Settings.VisualPriceSettings.ShowPricesInChaos;
@@ -809,7 +814,8 @@ public partial class NinjaPricer
                                 var textSize = Graphics.MeasureText(s);
                                 var textPos = new Vector2(box.Right - textSize.X, box.Top);
                                 Graphics.DrawBox(textPos, new Vector2(box.Right, box.Top + textSize.Y), Settings.GroundItemSettings.GroundPriceBackgroundColor);
-                                Graphics.DrawText(s, textPos, isValuable ? Settings.VisualPriceSettings.ValuableColor : Settings.VisualPriceSettings.FontColor);
+                                var defaultColor = isValuable ? Settings.VisualPriceSettings.ValuableColor : Settings.VisualPriceSettings.FontColor;
+                                Graphics.DrawText(s, textPos, GetGroundPriceColor(item.PriceData, defaultColor));
                             }
                         }
 
@@ -874,7 +880,7 @@ public partial class NinjaPricer
                                 var textSize = Graphics.MeasureText(s);
                                 var textPos = new Vector2(box.Right - textSize.X, box.Top);
                                 Graphics.DrawBox(textPos, textPos + textSize, Settings.GroundItemSettings.GroundPriceBackgroundColor);
-                                Graphics.DrawText(s, textPos, Settings.VisualPriceSettings.FontColor);
+                                Graphics.DrawText(s, textPos, GetGroundPriceColor(item.PriceData, Settings.VisualPriceSettings.FontColor));
                             }
                         }
                     }
