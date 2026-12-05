@@ -67,9 +67,9 @@ internal static class CurrencySoundCatalog
         return files;
     }
 
-    internal static bool MeetsPriceThreshold(double priceExalted, bool isFallback, int thresholdExalted)
+    internal static bool MeetsPriceThreshold(double priceExalted, int thresholdExalted)
     {
-        return !isFallback && double.IsFinite(priceExalted) && priceExalted > 0 && priceExalted >= thresholdExalted;
+        return double.IsFinite(priceExalted) && priceExalted > 0 && priceExalted >= thresholdExalted;
     }
 
     internal static bool ShouldPlayDefaultSound(bool currencyAlertsEnabled, bool hasCurrencySounds, bool playDefaultWithCurrencySounds)

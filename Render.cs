@@ -728,7 +728,7 @@ public partial class NinjaPricer
             text += $"-{(price.MaxChaosValue / divisor).FormatNumber(2)}";
 
         if (price.FallbackChaosRate != null)
-            text += showInChaos && chaosRate <= 0 ? $" ex {price.FallbackLeagueTag}" : $" {price.FallbackLeagueTag}";
+            text += showInChaos && chaosRate <= 0 ? " ex [L]" : " [L]";
 
         return text;
     }
@@ -739,9 +739,7 @@ public partial class NinjaPricer
         var dropKey = (worldItemId, item.EntityId);
         if (!sounds.Enabled || _namedSoundPlayedTracker.Contains(dropKey)) return;
 
-        var price = item.PriceData;
-        if (!CurrencySoundCatalog.MeetsPriceThreshold(
-                price.MaxChaosValue, price.FallbackChaosRate.HasValue, sounds.ValueThreshold.Value)) return;
+        if (!CurrencySoundCatalog.MeetsPriceThreshold(item.PriceData.MaxChaosValue, sounds.ValueThreshold.Value)) return;
 
         var uniqueName = item.Rarity == ItemRarity.Unique
             ? CurrencySoundCatalog.ResolveUniqueName(item.IsIdentified, item.UniqueName, item.UniqueNameCandidates)

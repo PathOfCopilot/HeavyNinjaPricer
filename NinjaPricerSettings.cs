@@ -344,7 +344,7 @@ public class SoundNotificationSettings
     [JsonIgnore]
     public CustomNode Information { get; set; } = new CustomNode(() =>
     {
-        ImGui.Text($"By default, plays {NinjaPricer.DefaultWav} in the plugin's config directory.\nTo customize sounds per unique, create UniqueName.wav in the same directory.\nNamed alerts use WAV files in CurrencySounds and UniqueSounds, including subfolders. All alerts require a price from the selected market.");
+        ImGui.Text($"By default, plays {NinjaPricer.DefaultWav} in the plugin's config directory.\nTo customize sounds per unique, create UniqueName.wav in the same directory.\nNamed alerts use WAV files in CurrencySounds and UniqueSounds, including subfolders.\nAll alerts use the displayed market price, including the league fallback on Standard.");
     });
 
     [JsonIgnore]
