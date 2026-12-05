@@ -13,7 +13,6 @@ using ExileCore2.PoEMemory.Elements.InventoryElements;
 using ExileCore2.Shared.Cache;
 using ExileCore2.Shared.Enums;
 using ExileCore2.Shared.Helpers;
-using ImGuiNET;
 using NinjaPricer.Enums;
 using static NinjaPricer.Enums.HaggleTypes.HaggleType;
 using RectangleF = ExileCore2.Shared.RectangleF;
@@ -798,13 +797,13 @@ public partial class NinjaPricer
 
                             void DrawOnItemLabel(float scale, string text, Color backgroundColor, Color textColor)
                             {
-                                ImGui.SetWindowFontScale(scale);
+                                ImGui.PushFont(null, ImGui.GetStyle().FontSizeBase * scale);
                                 var newTextSize = ImGui.CalcTextSize(text);
                                 var textPosition = box.Center - newTextSize / 2;
                                 var rectPosition = new Vector2(textPosition.X, box.Top + 1);
                                 drawList.AddRectFilled(rectPosition, rectPosition + new Vector2(newTextSize.X, box.Height - 2), backgroundColor.ToImgui());
                                 drawList.AddText(textPosition, textColor.ToImgui(), text);
-                                ImGui.SetWindowFontScale(1);
+                                ImGui.PopFont();
                             }
 
                             if (item.UniqueNameCandidates.Any())

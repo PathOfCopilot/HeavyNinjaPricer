@@ -7,7 +7,6 @@ using ExileCore2.Shared.Attributes;
 using ExileCore2.Shared.Enums;
 using ExileCore2.Shared.Interfaces;
 using ExileCore2.Shared.Nodes;
-using ImGuiNET;
 using Newtonsoft.Json;
 using NinjaPricer.Enums;
 
