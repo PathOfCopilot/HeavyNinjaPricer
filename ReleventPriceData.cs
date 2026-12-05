@@ -12,6 +12,8 @@ public partial class NinjaPricer
         public double ChangeInLast7Days { get; set; }
         public ItemTypes ItemType { get; set; }
         public string DetailsId { get; set; }
+        public double? FallbackChaosRate { get; set; }
+        public string FallbackLeagueTag { get; set; }
 
         public override string ToString()
         {

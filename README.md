@@ -1,5 +1,6 @@
-# NinjaPricer
-ExileCore2 Plugin for instant price checking. Originally made by https://github.com/DetectiveSquirrel/
+# Heavy Ninja Pricer
+
+Heavy Ninja Pricer is a customized build of [NinjaPricer](https://github.com/exCore2/NinjaPricer) for Path of Exile 2 and ExileCore2 on .NET 10. The original plugin was created by [DetectiveSquirrel](https://github.com/DetectiveSquirrel).
 
 What does it do?
 This plugin downloads public price data.
@@ -14,3 +15,11 @@ The plugin can also show the overall worth of a stash tab or inventory.
 
 Item that aren't available in the data show 0c as price.
 Item that have multiple variants show a range between the lowest and highest cost. The plugin can't differentiate between them.
+
+## Named drop sounds
+
+On startup and when reloading the sound list, NinjaPricer restores missing WAV files from the plugin assembly into `config/NinjaPricer/CurrencySounds` and `config/NinjaPricer/UniqueSounds`. You can replace or add files in those folders and their subfolders. A WAV for a unique in the main configuration folder takes precedence over the included version.
+
+Currency, precursor tablets, and Expedition Logbooks select a WAV by their base names. Unique drops use their identified name or the sole possible name from their item art. The included 30 uniques were selected using the Forbidden Rites market.
+
+All alerts share the existing volume and Exalted Orb threshold. The selected market's quote takes priority. If Standard has no quote, the threshold uses the current league's fallback quote in that league's Exalted Orbs. The overlay marks that quote with `[L]`. A drop without a positive quote stays silent. Tablet prices are matched by rarity, and Expedition Logbook uses the market's single quote. **Play Currency Sounds** controls the included named sound packs. A matching WAV replaces the default alert. Enable **Play Default Sound With Currency Sounds** to also hear the default sound on a priced drop without a matching WAV. A named alert plays once per ground drop.

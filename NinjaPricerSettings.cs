@@ -7,7 +7,6 @@ using ExileCore2.Shared.Attributes;
 using ExileCore2.Shared.Enums;
 using ExileCore2.Shared.Interfaces;
 using ExileCore2.Shared.Nodes;
-using ImGuiNET;
 using Newtonsoft.Json;
 using NinjaPricer.Enums;
 
@@ -126,9 +125,6 @@ public class UniqueIdentificationSettings
     public ToggleNode OnlyShowRealUniqueNameForValuableUniques { get; set; } = new(false);
     public ToggleNode ShowWarningTextForUnknownUniques { get; set; } = new(true);
     public RangeNode<float> UniqueLabelSize { get; set; } = new(0.8f, 0.1f, 1);
-
-    [Menu(null, "Draw the name background over the whole item label instead of only behind the text")]
-    public ToggleNode BackgroundCoversWholeLabel { get; set; } = new(false);
     public ColorNode UniqueItemNameTextColor { get; set; } = new(Color.Black);
     public ColorNode UniqueItemNameBackgroundColor { get; set; } = new(Color.FromArgb(175, 96, 37));
     public ColorNode ValuableUniqueItemNameTextColor { get; set; } = new(Color.FromArgb(175, 96, 37));
@@ -348,7 +344,7 @@ public class SoundNotificationSettings
     [JsonIgnore]
     public CustomNode Information { get; set; } = new CustomNode(() =>
     {
-        ImGui.Text($"By default, plays {NinjaPricer.DefaultWav} in the plugin's config directory.\nTo customize sounds per unique, create UniqueName.wav in the same directory");
+        ImGui.Text($"By default, plays {NinjaPricer.DefaultWav} in the plugin's config directory.\nTo customize sounds per unique, create UniqueName.wav in the same directory.\nNamed alerts use WAV files in CurrencySounds and UniqueSounds, including subfolders.\nAll alerts use the displayed market price, including the league fallback on Standard.");
     });
 
     [JsonIgnore]
@@ -364,8 +360,14 @@ public class SoundNotificationSettings
     public ButtonNode ResetEntityNotificationFlags { get; set; } = new ButtonNode();
 
     public RangeNode<float> Volume { get; set; } = new(1, 0, 2);
+    [Menu(null, "Minimum drop value in Exalted Orbs")]
     public RangeNode<int> ValueThreshold { get; set; } = new(50, 0, 100000);
-    public ToggleNode PlayCustomSoundsIfBelowThreshold { get; set; } = new ToggleNode(true);
+
+    [Menu(null, "Play named alerts from the built-in currency, tablet, logbook and unique sound packs")]
+    public ToggleNode PlayCurrencySounds { get; set; } = new ToggleNode(true);
+
+    [Menu(null, "Keep the default alert for drops without a named WAV when the sound packs are active")]
+    public ToggleNode PlayDefaultSoundWithCurrencySounds { get; set; } = new ToggleNode(false);
 }
 
 public enum PriceOverlayVertical

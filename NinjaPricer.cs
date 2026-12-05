@@ -17,7 +17,14 @@ namespace NinjaPricer;
 public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
 {
     private string NinjaDirectory;
-    private CollectiveApiData CollectedData => _downloader.CollectedData;
+    private CollectiveApiData CollectedData
+    {
+        get
+        {
+            var prices = _downloader.CollectedData;
+            return prices?.League == Settings.DataSourceSettings.League.Value ? prices : null;
+        }
+    }
     private const string CustomUniqueArtMappingPath = "uniqueArtMapping.json";
     private const string DefaultUniqueArtMappingPath = "uniqueArtMapping.default.json";
     internal const string DefaultWav = "default.wav";
@@ -25,6 +32,8 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
     public Dictionary<string, List<string>> UniqueArtMapping = new Dictionary<string, List<string>>();
     private readonly DataDownloader _downloader = new DataDownloader();
     private Dictionary<string, string> _soundFiles = [];
+    private Dictionary<string, string> _currencySoundFiles = [];
+    private Dictionary<string, string> _uniqueSoundFiles = [];
 
     public override bool Initialise()
     {
@@ -35,6 +44,7 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
         Directory.CreateDirectory(NinjaDirectory);
 
         UpdateLeagueList();
+        SyncCurrentLeague(reloadPrices: false);
         _downloader.StartDataReload(Settings.DataSourceSettings.League.Value, false);
 
         Settings.DataSourceSettings.ReloadPrices.OnPressed += () => _downloader.StartDataReload(Settings.DataSourceSettings.League.Value, true);
@@ -69,9 +79,13 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
             return customItem.PriceData.MinChaosValue;
         });
 
+        GameController.PluginBridge.SaveMethod("NinjaPrice.GetRunestoneRewardQuote",
+            (Func<BaseItemType, (double? ExaltedValue, bool IsLeague)>)GetRunestoneRewardQuote);
+
         Settings.SoundNotificationSettings.ResetEntityNotificationFlags.OnPressed += () =>
         {
             _soundPlayedTracker.Clear();
+            _namedSoundPlayedTracker.Clear();
         };
         Settings.SoundNotificationSettings.OpenConfigDirectory.OnPressed += () =>
         {
@@ -85,6 +99,7 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
 
     private void ReloadSoundList()
     {
+        Directory.CreateDirectory(ConfigDirectory);
         var defaultFilePath = Path.Join(ConfigDirectory, DefaultWav);
         if (!File.Exists(defaultFilePath))
         {
@@ -97,17 +112,49 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
             .Select(x => (Path.GetFileNameWithoutExtension(x), x))
             .DistinctBy(x => x.Item1, StringComparer.InvariantCultureIgnoreCase)
             .ToDictionary(x => x.Item1, x => x.x, StringComparer.InvariantCultureIgnoreCase);
+
+        _currencySoundFiles = ReloadEmbeddedSounds(
+            CurrencySoundCatalog.DirectoryName, CurrencySoundCatalog.EmbeddedPackName, _currencySoundFiles);
+        _uniqueSoundFiles = ReloadEmbeddedSounds(
+            CurrencySoundCatalog.UniqueDirectoryName, CurrencySoundCatalog.EmbeddedUniquePackName, _uniqueSoundFiles);
+    }
+
+    private Dictionary<string, string> ReloadEmbeddedSounds(
+        string directoryName, string resourceName, Dictionary<string, string> previousFiles)
+    {
+        var directory = Path.Join(ConfigDirectory, directoryName);
+        try
+        {
+            using var pack = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName)
+                             ?? throw new InvalidDataException($"The embedded sound pack {resourceName} is missing.");
+            CurrencySoundCatalog.RestoreMissingSounds(directory, pack);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            LogError($"Unable to restore missing sounds in {directoryName}: {ex.Message}");
+        }
+
+        try
+        {
+            return CurrencySoundCatalog.Load(directory);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogError($"Unable to reload sounds in {directoryName}: {ex.Message}");
+            return previousFiles;
+        }
     }
 
     public override void AreaChange(AreaInstance area)
     {
         _inspectedItem = null;
         _soundPlayedTracker.Clear();
+        _namedSoundPlayedTracker.Clear();
         UniqueArtMapping = GetUniqueArtMapping();
         SyncCurrentLeague();
     }
 
-    private void SyncCurrentLeague()
+    private void SyncCurrentLeague(bool reloadPrices = true)
     {
         if (Settings.DataSourceSettings.SyncCurrentLeague)
         {
@@ -122,7 +169,10 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
                 if (Settings.DataSourceSettings.League.Value != playerLeague)
                 {
                     Settings.DataSourceSettings.League.Value = playerLeague;
-                    _downloader.StartDataReload(Settings.DataSourceSettings.League.Value, false);
+                    FormattedItemList.Clear();
+                    FormattedInventoryItemList.Clear();
+                    if (reloadPrices)
+                        _downloader.StartDataReload(playerLeague, false);
                 }
             }
         }

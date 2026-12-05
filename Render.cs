@@ -13,7 +13,7 @@ using ExileCore2.PoEMemory.Elements.InventoryElements;
 using ExileCore2.Shared.Cache;
 using ExileCore2.Shared.Enums;
 using ExileCore2.Shared.Helpers;
-using ImGuiNET;
+using NinjaPricer.API.PoeNinja;
 using NinjaPricer.Enums;
 using static NinjaPricer.Enums.HaggleTypes.HaggleType;
 using RectangleF = ExileCore2.Shared.RectangleF;
@@ -43,7 +43,10 @@ public partial class NinjaPricer
 
     private readonly CachedValue<List<ItemOnGround>> _slowGroundItems;
     private readonly CachedValue<List<ItemOnGround>> _groundItems;
+    private CollectiveApiData _groundPrices;
+    private CollectiveApiData _groundChallengePrices;
     private readonly Dictionary<uint, bool> _soundPlayedTracker = new Dictionary<uint, bool>();
+    private readonly HashSet<(uint WorldItemId, uint ItemId)> _namedSoundPlayedTracker = new();
 
     public NinjaPricer()
     {
@@ -53,6 +56,12 @@ public partial class NinjaPricer
 
     private List<ItemOnGround> GetItemsOnGround(List<ItemOnGround> previousValue)
     {
+        var prices = CollectedData;
+        var fallbackPrices = _downloader.ChallengeData;
+        var pricesChanged = _groundPrices != prices || _groundChallengePrices != fallbackPrices;
+        _groundPrices = prices;
+        _groundChallengePrices = fallbackPrices;
+
         var prevDict = previousValue
             .Where(x => x.Type == GroundItemProcessingType.WorldItem)
             .DistinctBy(x => (x.Item.Element?.Address, x.Item.Entity?.Address))
@@ -65,13 +74,17 @@ public partial class NinjaPricer
                 worldItem.ItemEntity is { IsValid: true } groundItemEntity)
             {
                 var customItem = prevDict.GetValueOrDefault((description.Label?.Address, groundItemEntity.Address))?.Item;
-                if (customItem == null)
+                var isNewItem = customItem == null;
+                customItem ??= new CustomItem(groundItemEntity, description.Label);
+                if (isNewItem || pricesChanged)
                 {
-                    customItem = new CustomItem(groundItemEntity, description.Label);
-                    GetValue(customItem);
+                    if (!isNewItem)
+                        customItem.PriceData = new RelevantPriceData();
+
+                    GetValue(customItem, allowLeagueFallback: true);
                 }
 
-                result.Add(new ItemOnGround(customItem, GroundItemProcessingType.WorldItem, description.ClientRect));
+                result.Add(new ItemOnGround(customItem, GroundItemProcessingType.WorldItem, description.ClientRect, description.Entity.Id));
             }
         }
         result.AddRange(_slowGroundItems.Value);
@@ -97,7 +110,7 @@ public partial class NinjaPricer
             }
         }
 
-        GetValue(result.Select(x => x.Item));
+        GetValue(result.Select(x => x.Item), allowLeagueFallback: true);
 
         return result;
     }
@@ -126,17 +139,17 @@ public partial class NinjaPricer
 
         #endregion
 
-        if (CollectedData == null)
-        {
-            //nothing loaded yet, don't waste time
-            return;
-        }
-
         // only update if the time between last update is more than AutoReloadTimer interval
         if (Settings.DataSourceSettings.AutoReload && Settings.DataSourceSettings.LastUpdateTime.AddMinutes(Settings.DataSourceSettings.ReloadPeriod.Value) < DateTime.Now)
         {
             _downloader.StartDataReload(Settings.DataSourceSettings.League.Value, true);
             Settings.DataSourceSettings.LastUpdateTime = DateTime.Now;
+        }
+
+        if (CollectedData == null)
+        {
+            //nothing loaded yet, don't waste time
+            return;
         }
 
         if (Settings.DebugSettings.EnableDebugLogging) LogMessage($"{GetCurrentMethod()}.Loop() is Alive", 5, Color.LawnGreen);
@@ -651,7 +664,7 @@ public partial class NinjaPricer
         var drawBox = new RectangleF(box.X, barTopY, box.Width, h);
 
         (containerBox ?? default).Contains(ref drawBox, out var contains);
-        if (containerBox != null && !contains || (HoveredItemTooltipRect?.Intersects(drawBox) ?? false)) return;
+        if (containerBox != null && !contains || drawBox.Intersects(HoveredItem?.Element?.Tooltip?.GetClientRectCache ?? default)) return;
         var overlayColors = GetOverlayColors(item.PriceData.MinChaosValue);
         Graphics.DrawBox(drawBox, backgroundColor ?? overlayColors.BackgroundColor);
         var textPosition = new Vector2(drawBox.Center.X, drawBox.Center.Y - ImGui.GetTextLineHeight() / 2);
@@ -700,27 +713,78 @@ public partial class NinjaPricer
         DrawWorthWidget("Yours\n", true, yourTradeWindowValue, textPosition, 2, Settings.VisualPriceSettings.FontColor, true, []);
     }
 
+    private static Color GetGroundPriceColor(RelevantPriceData price, Color defaultColor)
+    {
+        return price.FallbackChaosRate != null ? Color.LightSkyBlue : defaultColor;
+    }
+
+    private string FormatGroundPrice(RelevantPriceData price)
+    {
+        var showInChaos = Settings.VisualPriceSettings.ShowPricesInChaos;
+        var chaosRate = price.FallbackChaosRate ?? ChaosPrice;
+        var divisor = showInChaos && chaosRate > 0 ? chaosRate : 1;
+        var text = (price.MinChaosValue / divisor).FormatNumber(2);
+        if (price.MaxChaosValue > price.MinChaosValue)
+            text += $"-{(price.MaxChaosValue / divisor).FormatNumber(2)}";
+
+        if (price.FallbackChaosRate != null)
+            text += showInChaos && chaosRate <= 0 ? " ex [L]" : " [L]";
+
+        return text;
+    }
+
+    private void ProcessDropSound(CustomItem item, uint worldItemId)
+    {
+        var sounds = Settings.SoundNotificationSettings;
+        var dropKey = (worldItemId, item.EntityId);
+        if (!sounds.Enabled || _namedSoundPlayedTracker.Contains(dropKey)) return;
+
+        if (!CurrencySoundCatalog.MeetsPriceThreshold(item.PriceData.MaxChaosValue, sounds.ValueThreshold.Value)) return;
+
+        var uniqueName = item.Rarity == ItemRarity.Unique
+            ? CurrencySoundCatalog.ResolveUniqueName(item.IsIdentified, item.UniqueName, item.UniqueNameCandidates)
+            : null;
+        var namedFile = CurrencySoundCatalog.Find(_soundFiles, uniqueName);
+        if (sounds.PlayCurrencySounds)
+            namedFile ??= CurrencySoundCatalog.Find(_uniqueSoundFiles, uniqueName) ??
+                          CurrencySoundCatalog.Find(_currencySoundFiles, item.BaseName);
+
+        if (namedFile != null && dropKey != default && TryPlayDropSound(namedFile))
+        {
+            _namedSoundPlayedTracker.Add(dropKey);
+            return;
+        }
+
+        if (!CurrencySoundCatalog.ShouldPlayDefaultSound(sounds.PlayCurrencySounds,
+                _currencySoundFiles.Count != 0 || _uniqueSoundFiles.Count != 0, sounds.PlayDefaultSoundWithCurrencySounds) ||
+            !_soundPlayedTracker.TryAdd(item.EntityId, true)) return;
+
+        var defaultFile = Path.Join(ConfigDirectory, DefaultWav);
+        if (!TryPlayDropSound(defaultFile))
+            LogError($"Unable to find {defaultFile}. Reload the sound list to recreate it, or disable sound notifications.");
+    }
+
+    private bool TryPlayDropSound(string path)
+    {
+        if (!File.Exists(path)) return false;
+
+        if (!GameController.SoundController.HasSound(path))
+            GameController.SoundController.PreloadSound(path);
+
+        GameController.SoundController.PlaySound(path, Settings.SoundNotificationSettings.Volume);
+        return true;
+    }
+
     private void ProcessItemsOnGround()
     {
-        if (!Settings.GroundItemSettings.PriceItemsOnGround && !Settings.UniqueIdentificationSettings.ShowRealUniqueNameOnGround && !Settings.GroundItemSettings.PriceHeistRewards) return;
-        if (GameController.IngameState.IngameUi.FullscreenPanels.Any(x => x.IsVisible)) return;
+        var sounds = Settings.SoundNotificationSettings;
+        if (!Settings.GroundItemSettings.PriceItemsOnGround && !Settings.UniqueIdentificationSettings.ShowRealUniqueNameOnGround &&
+            !Settings.GroundItemSettings.PriceHeistRewards && !(sounds.Enabled && (_soundFiles.Count > 1 ||
+                sounds.PlayCurrencySounds && (_currencySoundFiles.Count != 0 || _uniqueSoundFiles.Count != 0)))) return;
         //this window allows us to change the size of the text we draw to the background list
         //yeah, it's weird
         ImGui.Begin("lmao",
             ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav);
-        // finally so a throw while drawing can't skip End() - that left imgui asserting Missing End() on "lmao"
-        try
-        {
-            DrawGroundItems();
-        }
-        finally
-        {
-            ImGui.End();
-        }
-    }
-
-    private void DrawGroundItems()
-    {
         var drawList = ImGui.GetBackgroundDrawList();
         var tooltipRect = HoveredItem?.Element.AsObject<HoverItemIcon>()?.Tooltip?.GetClientRect() ?? new RectangleF(0, 0, 0, 0);
         var leftPanelRect = GameController.IngameState.IngameUi.OpenLeftPanel.Address != 0
@@ -729,55 +793,14 @@ public partial class NinjaPricer
         var rightPanelRect = GameController.IngameState.IngameUi.OpenRightPanel.Address != 0
                                  ? GameController.IngameState.IngameUi.OpenRightPanel.GetClientRectCache
                                  : RectangleF.Empty;
-        foreach (var (item, processingType, clientRect) in _groundItems.Value)
+        foreach (var (item, processingType, clientRect, worldItemId) in _groundItems.Value)
         {
             var box = clientRect ?? item.Element.GetClientRect();
             switch (processingType)
             {
                 case GroundItemProcessingType.WorldItem:
                 {
-                    if (Settings.SoundNotificationSettings.Enabled && 
-                        !_soundPlayedTracker.ContainsKey(item.EntityId))
-                    {
-                        var matchingCustomFile =
-                            item.UniqueNameCandidates.Any() ||
-                            !string.IsNullOrEmpty(item.UniqueName)
-                                ? item.UniqueNameCandidates
-                                    .DefaultIfEmpty(item.UniqueName)
-                                    .Select(x => _soundFiles.GetValueOrDefault(x))
-                                    .FirstOrDefault(x => x != null)
-                                : null;
-                        if (item.PriceData.MaxChaosValue >= Settings.SoundNotificationSettings.ValueThreshold ||
-                            Settings.SoundNotificationSettings.PlayCustomSoundsIfBelowThreshold && matchingCustomFile != null)
-                        {
-                            if (_soundPlayedTracker.TryAdd(item.EntityId, true))
-                            {
-                                var defaultFile = Path.Join(ConfigDirectory, "default.wav");
-                                if (matchingCustomFile != null && !File.Exists(matchingCustomFile))
-                                {
-                                    LogError($"Unable to find {matchingCustomFile}. It was probably deleted. Reload the sound list to update your preferences");
-                                    matchingCustomFile = null;
-                                }
-
-                                var fileToPlay = matchingCustomFile ?? defaultFile;
-
-                                if (File.Exists(fileToPlay))
-                                {
-                                    if (!GameController.SoundController.HasSound(fileToPlay))
-                                    {
-                                        GameController.SoundController.PreloadSound(fileToPlay);
-                                    }
-
-                                    GameController.SoundController.PlaySound(fileToPlay, Settings.SoundNotificationSettings.Volume);
-                                }
-                                else if (fileToPlay == defaultFile)
-                                {
-                                    LogError(
-                                        $"Unable to find the default sound file ({defaultFile}) to play. Disable the sound notification feature, reload the sound list to let the plugin create it, or create it yourself");
-                                }
-                            }
-                        }
-                    }
+                    ProcessDropSound(item, worldItemId);
 
                     if (!tooltipRect.Intersects(box) && !leftPanelRect.Intersects(box) && !rightPanelRect.Intersects(box))
                     {
@@ -789,16 +812,15 @@ public partial class NinjaPricer
                                 : item.PriceData.MinChaosValue > 0) &&
                             (!Settings.GroundItemSettings.OnlyPriceUniquesOnGround || item.Rarity == ItemRarity.Unique))
                         {
-                            var s = ConvertToVisual(item.PriceData.MinChaosValue).FormatNumber(2);
-                            if (item.PriceData.MaxChaosValue > item.PriceData.MinChaosValue)
-                                s += $"-{ConvertToVisual(item.PriceData.MaxChaosValue).FormatNumber(2)}";
+                            var s = FormatGroundPrice(item.PriceData);
 
                             using (Graphics.SetTextScale(Settings.GroundItemSettings.GroundPriceTextScale))
                             {
                                 var textSize = Graphics.MeasureText(s);
                                 var textPos = new Vector2(box.Right - textSize.X, box.Top);
                                 Graphics.DrawBox(textPos, new Vector2(box.Right, box.Top + textSize.Y), Settings.GroundItemSettings.GroundPriceBackgroundColor);
-                                Graphics.DrawText(s, textPos, isValuable ? Settings.VisualPriceSettings.ValuableColor : Settings.VisualPriceSettings.FontColor);
+                                var defaultColor = isValuable ? Settings.VisualPriceSettings.ValuableColor : Settings.VisualPriceSettings.FontColor;
+                                Graphics.DrawText(s, textPos, GetGroundPriceColor(item.PriceData, defaultColor));
                             }
                         }
 
@@ -812,20 +834,11 @@ public partial class NinjaPricer
 
                             void DrawOnItemLabel(float scale, string text, Color backgroundColor, Color textColor)
                             {
-                                // A label whose rect reads empty or as garbage (zero height while the game changes it) gives a
-                                // negative or non-finite scale, and ImGui aborts the whole HUD on a negative font size.
-                                if (!(scale > 0) || !float.IsFinite(scale))
-                                {
-                                    return;
-                                }
-
                                 ImGui.PushFont(null, ImGui.GetStyle().FontSizeBase * scale);
                                 var newTextSize = ImGui.CalcTextSize(text);
                                 var textPosition = box.Center - newTextSize / 2;
-                                var (backgroundLeft, backgroundRight) = Settings.UniqueIdentificationSettings.BackgroundCoversWholeLabel
-                                    ? (box.Left + 1, box.Right - 1)
-                                    : (textPosition.X, textPosition.X + newTextSize.X);
-                                drawList.AddRectFilled(new Vector2(backgroundLeft, box.Top + 1), new Vector2(backgroundRight, box.Bottom - 1), backgroundColor.ToImgui());
+                                var rectPosition = new Vector2(textPosition.X, box.Top + 1);
+                                drawList.AddRectFilled(rectPosition, rectPosition + new Vector2(newTextSize.X, box.Height - 2), backgroundColor.ToImgui());
                                 drawList.AddText(textPosition, textColor.ToImgui(), text);
                                 ImGui.PopFont();
                             }
@@ -865,18 +878,14 @@ public partial class NinjaPricer
                     {
                         if (item.PriceData.MinChaosValue > 0)
                         {
-                            var s = ConvertToVisual(item.PriceData.MinChaosValue).FormatNumber(2);
-                            if (item.PriceData.MaxChaosValue > item.PriceData.MinChaosValue)
-                            {
-                                s += $"-{ConvertToVisual(item.PriceData.MaxChaosValue).FormatNumber(2)}";
-                            }
+                            var s = FormatGroundPrice(item.PriceData);
 
                             using (Graphics.SetTextScale(Settings.GroundItemSettings.GroundPriceTextScale))
                             {
                                 var textSize = Graphics.MeasureText(s);
                                 var textPos = new Vector2(box.Right - textSize.X, box.Top);
                                 Graphics.DrawBox(textPos, textPos + textSize, Settings.GroundItemSettings.GroundPriceBackgroundColor);
-                                Graphics.DrawText(s, textPos, Settings.VisualPriceSettings.FontColor);
+                                Graphics.DrawText(s, textPos, GetGroundPriceColor(item.PriceData, Settings.VisualPriceSettings.FontColor));
                             }
                         }
                     }
@@ -886,6 +895,8 @@ public partial class NinjaPricer
             }
                 
         }
+        
+        ImGui.End();
     }
 
     private bool TryGetArtifactPrice(CustomItem item, out double amount, out string artifactName)
@@ -946,4 +957,4 @@ public partial class NinjaPricer
     }
 }
 
-internal record ItemOnGround(CustomItem Item, GroundItemProcessingType Type, RectangleF? ClientRect);
+internal record ItemOnGround(CustomItem Item, GroundItemProcessingType Type, RectangleF? ClientRect, uint WorldItemId = 0);

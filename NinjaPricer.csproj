@@ -16,6 +16,8 @@
     <EmbeddedResource Include="default.wav" LogicalName="default.wav">
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
     </EmbeddedResource>
+    <EmbeddedResource Include="CurrencySounds.zip" LogicalName="CurrencySounds.zip" />
+    <EmbeddedResource Include="UniqueSounds.zip" LogicalName="UniqueSounds.zip" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="ExileCore2">
