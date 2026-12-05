@@ -69,6 +69,9 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
             return customItem.PriceData.MinChaosValue;
         });
 
+        GameController.PluginBridge.SaveMethod("NinjaPrice.GetRunestoneRewardQuote",
+            (Func<BaseItemType, (double? ExaltedValue, bool IsLeague)>)GetRunestoneRewardQuote);
+
         Settings.SoundNotificationSettings.ResetEntityNotificationFlags.OnPressed += () =>
         {
             _soundPlayedTracker.Clear();

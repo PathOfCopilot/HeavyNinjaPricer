@@ -193,7 +193,11 @@ public class CustomItem
     {
         // sort items into types to use correct json data later from poe.ninja
         // This might need tweaking since if this catches anything other than currency.
-        if (ClassName == "StackableCurrency" && (
+        if (Path?.StartsWith("Metadata/Items/SoulCores/RuneOfTheAncients", StringComparison.Ordinal) == true)
+        {
+            ItemType = ItemTypes.Rune;
+        }
+        else if (ClassName == "StackableCurrency" && (
                      BaseName.EndsWith(" Alloy") ||
                      Path.StartsWith("Metadata/Items/Currency/CurrencyVerisium", StringComparison.Ordinal)))
         {

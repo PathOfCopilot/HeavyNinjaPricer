@@ -44,7 +44,7 @@ public partial class NinjaPricer
     private readonly CachedValue<List<ItemOnGround>> _slowGroundItems;
     private readonly CachedValue<List<ItemOnGround>> _groundItems;
     private CollectiveApiData _groundPrices;
-    private CollectiveApiData _groundForbiddenRitesPrices;
+    private CollectiveApiData _groundChallengePrices;
     private readonly Dictionary<uint, bool> _soundPlayedTracker = new Dictionary<uint, bool>();
 
     public NinjaPricer()
@@ -56,10 +56,10 @@ public partial class NinjaPricer
     private List<ItemOnGround> GetItemsOnGround(List<ItemOnGround> previousValue)
     {
         var prices = CollectedData;
-        var fallbackPrices = _downloader.ForbiddenRitesData;
-        var pricesChanged = _groundPrices != prices || _groundForbiddenRitesPrices != fallbackPrices;
+        var fallbackPrices = _downloader.ChallengeData;
+        var pricesChanged = _groundPrices != prices || _groundChallengePrices != fallbackPrices;
         _groundPrices = prices;
-        _groundForbiddenRitesPrices = fallbackPrices;
+        _groundChallengePrices = fallbackPrices;
 
         var prevDict = previousValue
             .Where(x => x.Type == GroundItemProcessingType.WorldItem)
@@ -714,20 +714,20 @@ public partial class NinjaPricer
 
     private static Color GetGroundPriceColor(RelevantPriceData price, Color defaultColor)
     {
-        return price.ForbiddenRitesChaosRate != null ? Color.LightSkyBlue : defaultColor;
+        return price.FallbackChaosRate != null ? Color.LightSkyBlue : defaultColor;
     }
 
     private string FormatGroundPrice(RelevantPriceData price)
     {
         var showInChaos = Settings.VisualPriceSettings.ShowPricesInChaos;
-        var chaosRate = price.ForbiddenRitesChaosRate ?? ChaosPrice;
+        var chaosRate = price.FallbackChaosRate ?? ChaosPrice;
         var divisor = showInChaos && chaosRate > 0 ? chaosRate : 1;
         var text = (price.MinChaosValue / divisor).FormatNumber(2);
         if (price.MaxChaosValue > price.MinChaosValue)
             text += $"-{(price.MaxChaosValue / divisor).FormatNumber(2)}";
 
-        if (price.ForbiddenRitesChaosRate != null)
-            text += showInChaos && chaosRate <= 0 ? " ex FR" : " FR";
+        if (price.FallbackChaosRate != null)
+            text += showInChaos && chaosRate <= 0 ? $" ex {price.FallbackLeagueTag}" : $" {price.FallbackLeagueTag}";
 
         return text;
     }
@@ -765,7 +765,7 @@ public partial class NinjaPricer
                                     .Select(x => _soundFiles.GetValueOrDefault(x))
                                     .FirstOrDefault(x => x != null)
                                 : null;
-                        if ((item.PriceData.ForbiddenRitesChaosRate == null && item.PriceData.MaxChaosValue >= Settings.SoundNotificationSettings.ValueThreshold) ||
+                        if ((item.PriceData.FallbackChaosRate == null && item.PriceData.MaxChaosValue >= Settings.SoundNotificationSettings.ValueThreshold) ||
                             Settings.SoundNotificationSettings.PlayCustomSoundsIfBelowThreshold && matchingCustomFile != null)
                         {
                             if (_soundPlayedTracker.TryAdd(item.EntityId, true))

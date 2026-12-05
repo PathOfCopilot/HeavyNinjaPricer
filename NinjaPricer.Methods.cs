@@ -2,6 +2,7 @@ using ExileCore2;
 using ExileCore2.PoEMemory;
 using ExileCore2.PoEMemory.Elements;
 using ExileCore2.PoEMemory.Elements.InventoryElements;
+using ExileCore2.PoEMemory.Models;
 using ExileCore2.Shared.Enums;
 using NinjaPricer.API.PoeNinja;
 using NinjaPricer.API.PoeNinja.Models;
@@ -171,23 +172,60 @@ public partial class NinjaPricer
         };
     }
 
-    private void GetValue(CustomItem item, bool allowLeagueFallback = false)
+    private (double? ExaltedValue, bool IsLeague) GetRunestoneRewardQuote(BaseItemType reward)
+    {
+        return reward == null ? default : GetRunestoneRewardQuote(new CustomItem(reward));
+    }
+
+    private (double? ExaltedValue, bool IsLeague) GetRunestoneRewardQuote(CustomItem item)
+    {
+        GetValue(item, allowLeagueFallback: true, normalizeForRunestone: true);
+        var price = item.PriceData;
+        return IsPositivePrice(price.MinChaosValue)
+            ? ((double?)price.MinChaosValue, price.FallbackLeagueTag != null)
+            : default;
+    }
+
+    private static bool IsPositivePrice(double value) => double.IsFinite(value) && value > 0;
+
+    private void GetValue(CustomItem item, bool allowLeagueFallback = false, bool normalizeForRunestone = false)
     {
         try
         {
-            if (Settings.ValuationDisablingSettings.IsValuationDisabled(item.ItemType) || CollectedData is not { } prices)
+            if (Settings.ValuationDisablingSettings.IsValuationDisabled(item.ItemType))
                 return;
 
-            ApplyPrice(item, prices);
-            if (allowLeagueFallback && !(item.PriceData.MinChaosValue > 0) &&
-                prices.League == DataDownloader.StandardLeague &&
-                Settings.DataSourceSettings.League.Value == DataDownloader.StandardLeague &&
-                _downloader.ForbiddenRitesData is { } fallbackPrices)
+            var selectedLeague = Settings.DataSourceSettings.League.Value;
+            var prices = CollectedData;
+            var isSelectedLeague = prices?.League == selectedLeague;
+            if (prices != null && (!normalizeForRunestone || isSelectedLeague))
+                ApplyPrice(item, prices);
+
+            if (!allowLeagueFallback || IsPositivePrice(item.PriceData.MinChaosValue) ||
+                selectedLeague != DataDownloader.StandardLeague ||
+                _downloader.ChallengeData is not { } fallbackPrices)
+                return;
+
+            ApplyPrice(item, fallbackPrices);
+            if (!IsPositivePrice(item.PriceData.MinChaosValue))
+                return;
+
+            if (normalizeForRunestone && isSelectedLeague)
             {
-                ApplyPrice(item, fallbackPrices);
-                if (item.PriceData.MinChaosValue > 0)
-                    item.PriceData.ForbiddenRitesChaosRate = fallbackPrices.ChaosToExaltedRate;
+                // Both quotes enter the planner in Standard ex. Convert through the source
+                // league's Divine rate before applying the Standard rate.
+                if (!IsPositivePrice(prices.DivineToExaltedRate) || !IsPositivePrice(fallbackPrices.DivineToExaltedRate))
+                {
+                    item.PriceData.MinChaosValue = 0;
+                    return;
+                }
+
+                item.PriceData.MinChaosValue = item.PriceData.MinChaosValue /
+                    fallbackPrices.DivineToExaltedRate * prices.DivineToExaltedRate;
             }
+
+            item.PriceData.FallbackChaosRate = fallbackPrices.ChaosToExaltedRate;
+            item.PriceData.FallbackLeagueTag = fallbackPrices.LeagueTag;
         }
         catch (Exception)
         {

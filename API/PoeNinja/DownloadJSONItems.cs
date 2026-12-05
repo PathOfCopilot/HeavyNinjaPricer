@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using ExileCore2;
@@ -13,20 +14,23 @@ public class DataDownloader
 {
     private const string BaseUrl = "https://poe.ninja";
     internal const string StandardLeague = "Standard";
-    private const string FallbackLeague = "Forbidden Rites";
+    private const string LeagueListUrl = BaseUrl + "/poe2/api/economy/leagues";
     private static readonly TimeSpan FallbackRefreshPeriod = TimeSpan.FromHours(1);
 
     private static string GetExchangeLink(string league, string type)
-        => $"{BaseUrl}/poe2/api/economy/exchange/current/overview?league={league}&type={type}";
+        => $"{BaseUrl}/poe2/api/economy/exchange/current/overview?league={Uri.EscapeDataString(league)}&type={type}";
 
     private static string GetStashLink(string league, string type)
-        => $"{BaseUrl}/poe2/api/economy/stash/current/item/overview?league={league}&type={type}";
+        => $"{BaseUrl}/poe2/api/economy/stash/current/item/overview?league={Uri.EscapeDataString(league)}&type={type}";
 
     private int _updating;
     private DateTime _nextFallbackRefreshUtc;
-    public CollectiveApiData CollectedData { get; private set; }
-    private volatile CollectiveApiData _forbiddenRitesData;
-    public CollectiveApiData ForbiddenRitesData => _forbiddenRitesData;
+    private volatile CollectiveApiData _collectedData;
+    private volatile CollectiveApiData _challengeData;
+    public CollectiveApiData CollectedData => _collectedData;
+    public CollectiveApiData ChallengeData => _challengeData;
+
+    private record EconomyLeague(string Id, string Name);
 
     private class LeagueMetadata
     {
@@ -84,6 +88,12 @@ public class DataDownloader
             {
                 log("Gathering Data from Poe.Ninja.");
 
+                if (league == StandardLeague && DateTime.UtcNow >= _nextFallbackRefreshUtc)
+                {
+                    _nextFallbackRefreshUtc = DateTime.UtcNow + FallbackRefreshPeriod;
+                    _ = RefreshFallbackPrices();
+                }
+
                 var tryWebFirst = forceRefresh;
                 var metadataPath = Path.Join(DataDirectory, league, "meta.json");
                 if (!tryWebFirst && Settings.DataSourceSettings.AutoReload)
@@ -92,21 +102,15 @@ public class DataDownloader
                 }
 
                 var newData = await LoadLeagueData(league, tryWebFirst);
-                newData.DivineToExaltedRate = newData.DivineToExaltedRateRaw;
-                newData.ChaosToExaltedRate = newData.ChaosToExaltedRateRaw;
+                if (newData.Currency != null || CollectedData?.League != league)
+                {
+                    _collectedData = newData;
+                }
 
                 new FileInfo(metadataPath).Directory?.Create();
                 await File.WriteAllTextAsync(metadataPath, JsonConvert.SerializeObject(new LeagueMetadata { LastLoadTime = DateTime.UtcNow }));
 
                 log("Finished Gathering Data from Poe.Ninja.");
-                CollectedData = newData;
-                log("Updated CollectedData.");
-
-                if (league == StandardLeague && DateTime.UtcNow >= _nextFallbackRefreshUtc)
-                {
-                    _nextFallbackRefreshUtc = DateTime.UtcNow + FallbackRefreshPeriod;
-                    _ = RefreshFallbackPrices();
-                }
             }
             catch (Exception ex)
             {
@@ -123,26 +127,41 @@ public class DataDownloader
     {
         try
         {
-            var cacheDirectory = Path.Join(DataDirectory, StandardLeague, "fallback", FallbackLeague);
-            var prices = await LoadLeagueData(FallbackLeague, false, cacheDirectory);
-            if (prices.Currency is { Core: { } core, Lines: { } lines })
+            var fallbackDirectory = Path.Join(DataDirectory, StandardLeague, "fallback");
+            var leagues = await LoadFromWebOrBackup<EconomyLeague[]>(
+                Path.Join(fallbackDirectory, "leagues.json"), LeagueListUrl, true);
+
+            if (leagues == null)
+                return;
+
+            // The documented economy endpoint lists the current challenge league first.
+            var league = leagues.FirstOrDefault();
+            if (league == null || string.IsNullOrWhiteSpace(league.Id) ||
+                league.Id is StandardLeague or "Hardcore" or "." or ".." ||
+                league.Id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             {
-                var chaos = lines.Find(line => line.Id == "chaos");
-                if (chaos != null)
-                    prices.ChaosToExaltedRate = chaos.PrimaryValue * (core.Primary == "exalted" ? 1 : core.Rates?.Exalted ?? 0);
+                _challengeData = null;
+                return;
             }
 
-            _forbiddenRitesData = prices;
+            if (_challengeData?.League != league.Id)
+                _challengeData = null;
+
+            var cacheDirectory = Path.Join(fallbackDirectory, league.Id);
+            var leagueTag = string.Concat((league.Name ?? league.Id)
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(word => char.ToUpperInvariant(word[0])));
+            _challengeData = await LoadLeagueData(league.Id, false, cacheDirectory, leagueTag);
         }
         catch (Exception ex)
         {
-            DebugWindow.LogError($"Ninja pricer failed to reload {FallbackLeague} prices: {ex}");
+            DebugWindow.LogError($"Ninja pricer failed to reload challenge league prices: {ex}");
         }
     }
 
-    private async Task<CollectiveApiData> LoadLeagueData(string league, bool tryWebFirst, string fallbackCacheDirectory = null)
+    private async Task<CollectiveApiData> LoadLeagueData(string league, bool tryWebFirst, string fallbackCacheDirectory = null, string leagueTag = null)
     {
-        var newData = new CollectiveApiData { League = league };
+        var newData = new CollectiveApiData { League = league, LeagueTag = leagueTag };
         var cacheDirectory = fallbackCacheDirectory ?? Path.Join(DataDirectory, league);
 
         bool ShouldDownloadFirst(string cacheFile)
@@ -177,7 +196,24 @@ public class DataDownloader
             }
         }
 
+        SetCurrencyRates(newData);
         return newData;
+    }
+
+    private static void SetCurrencyRates(CollectiveApiData data)
+    {
+        var core = data.Currency?.Core ?? data.Runes?.Core ?? data.Expedition?.Core;
+        if (core == null)
+            return;
+
+        var exaltedPerPrimary = core.Primary == "exalted" ? 1 : core.Rates?.Exalted ?? 0;
+        var currency = data.Currency?.Lines;
+        var divine = core.Primary == "divine" ? 1 : currency?.Find(line => line.Id == "divine")?.PrimaryValue ?? 0;
+        var chaos = core.Primary == "chaos" ? 1 : currency?.Find(line => line.Id == "chaos")?.PrimaryValue ??
+            (core.Rates?.Chaos is > 0 and var chaosRate ? 1 / chaosRate : 0);
+
+        data.DivineToExaltedRate = divine * exaltedPerPrimary;
+        data.ChaosToExaltedRate = chaos * exaltedPerPrimary;
     }
 
     private async Task<bool> IsLocalCacheStale(string metadataPath)
