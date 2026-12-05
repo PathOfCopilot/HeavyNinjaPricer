@@ -138,17 +138,17 @@ public partial class NinjaPricer
 
         #endregion
 
-        if (CollectedData == null)
-        {
-            //nothing loaded yet, don't waste time
-            return;
-        }
-
         // only update if the time between last update is more than AutoReloadTimer interval
         if (Settings.DataSourceSettings.AutoReload && Settings.DataSourceSettings.LastUpdateTime.AddMinutes(Settings.DataSourceSettings.ReloadPeriod.Value) < DateTime.Now)
         {
             _downloader.StartDataReload(Settings.DataSourceSettings.League.Value, true);
             Settings.DataSourceSettings.LastUpdateTime = DateTime.Now;
+        }
+
+        if (CollectedData == null)
+        {
+            //nothing loaded yet, don't waste time
+            return;
         }
 
         if (Settings.DebugSettings.EnableDebugLogging) LogMessage($"{GetCurrentMethod()}.Loop() is Alive", 5, Color.LawnGreen);

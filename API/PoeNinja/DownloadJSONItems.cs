@@ -102,10 +102,10 @@ public class DataDownloader
                 }
 
                 var newData = await LoadLeagueData(league, tryWebFirst);
-                if (newData.Currency != null || CollectedData?.League != league)
-                {
+                if (newData.Currency?.Core != null || newData.DivineToExaltedRate > 0)
                     _collectedData = newData;
-                }
+                else if (CollectedData?.League != league)
+                    _collectedData = null;
 
                 new FileInfo(metadataPath).Directory?.Create();
                 await File.WriteAllTextAsync(metadataPath, JsonConvert.SerializeObject(new LeagueMetadata { LastLoadTime = DateTime.UtcNow }));
