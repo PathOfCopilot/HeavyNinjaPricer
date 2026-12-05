@@ -12,6 +12,9 @@ namespace NinjaPricer.API.PoeNinja;
 public class DataDownloader
 {
     private const string BaseUrl = "https://poe.ninja";
+    internal const string StandardLeague = "Standard";
+    private const string FallbackLeague = "Forbidden Rites";
+    private static readonly TimeSpan FallbackRefreshPeriod = TimeSpan.FromHours(1);
 
     private static string GetExchangeLink(string league, string type)
         => $"{BaseUrl}/poe2/api/economy/exchange/current/overview?league={league}&type={type}";
@@ -20,7 +23,10 @@ public class DataDownloader
         => $"{BaseUrl}/poe2/api/economy/stash/current/item/overview?league={league}&type={type}";
 
     private int _updating;
-    public CollectiveApiData CollectedData { get; set; }
+    private DateTime _nextFallbackRefreshUtc;
+    public CollectiveApiData CollectedData { get; private set; }
+    private volatile CollectiveApiData _forbiddenRitesData;
+    public CollectiveApiData ForbiddenRitesData => _forbiddenRitesData;
 
     private class LeagueMetadata
     {
@@ -78,7 +84,6 @@ public class DataDownloader
             {
                 log("Gathering Data from Poe.Ninja.");
 
-                var newData = new CollectiveApiData();
                 var tryWebFirst = forceRefresh;
                 var metadataPath = Path.Join(DataDirectory, league, "meta.json");
                 if (!tryWebFirst && Settings.DataSourceSettings.AutoReload)
@@ -86,32 +91,7 @@ public class DataDownloader
                     tryWebFirst = await IsLocalCacheStale(metadataPath);
                 }
 
-                // Load exchange (currency) categories
-                foreach (var (name, apiName, setter) in ExchangeCategories)
-                {
-                    var fileName = $"{name}.json";
-                    var url = GetExchangeLink(league, apiName);
-
-                    var data = await LoadFromWebOrBackup<ExchangeOverview>(fileName, url, tryWebFirst);
-                    if (data != null)
-                    {
-                        setter(newData, data);
-                    }
-                }
-
-                // Load stash (unique) categories
-                foreach (var (name, apiName, setter) in StashCategories)
-                {
-                    var fileName = $"{name}.json";
-                    var url = GetStashLink(league, apiName);
-
-                    var data = await LoadFromWebOrBackup<StashOverview>(fileName, url, tryWebFirst);
-                    if (data != null)
-                    {
-                        setter(newData, data);
-                    }
-                }
-
+                var newData = await LoadLeagueData(league, tryWebFirst);
                 newData.DivineToExaltedRate = newData.DivineToExaltedRateRaw;
                 newData.ChaosToExaltedRate = newData.ChaosToExaltedRateRaw;
 
@@ -121,6 +101,12 @@ public class DataDownloader
                 log("Finished Gathering Data from Poe.Ninja.");
                 CollectedData = newData;
                 log("Updated CollectedData.");
+
+                if (league == StandardLeague && DateTime.UtcNow >= _nextFallbackRefreshUtc)
+                {
+                    _nextFallbackRefreshUtc = DateTime.UtcNow + FallbackRefreshPeriod;
+                    _ = RefreshFallbackPrices();
+                }
             }
             catch (Exception ex)
             {
@@ -131,6 +117,67 @@ public class DataDownloader
                 Interlocked.Exchange(ref _updating, 0);
             }
         });
+    }
+
+    private async Task RefreshFallbackPrices()
+    {
+        try
+        {
+            var cacheDirectory = Path.Join(DataDirectory, StandardLeague, "fallback", FallbackLeague);
+            var prices = await LoadLeagueData(FallbackLeague, false, cacheDirectory);
+            if (prices.Currency is { Core: { } core, Lines: { } lines })
+            {
+                var chaos = lines.Find(line => line.Id == "chaos");
+                if (chaos != null)
+                    prices.ChaosToExaltedRate = chaos.PrimaryValue * (core.Primary == "exalted" ? 1 : core.Rates?.Exalted ?? 0);
+            }
+
+            _forbiddenRitesData = prices;
+        }
+        catch (Exception ex)
+        {
+            DebugWindow.LogError($"Ninja pricer failed to reload {FallbackLeague} prices: {ex}");
+        }
+    }
+
+    private async Task<CollectiveApiData> LoadLeagueData(string league, bool tryWebFirst, string fallbackCacheDirectory = null)
+    {
+        var newData = new CollectiveApiData { League = league };
+        var cacheDirectory = fallbackCacheDirectory ?? Path.Join(DataDirectory, league);
+
+        bool ShouldDownloadFirst(string cacheFile)
+        {
+            return tryWebFirst || (fallbackCacheDirectory != null &&
+                DateTime.UtcNow - File.GetLastWriteTimeUtc(cacheFile) >= FallbackRefreshPeriod);
+        }
+
+        // Load exchange (currency) categories
+        foreach (var (name, apiName, setter) in ExchangeCategories)
+        {
+            var cacheFile = Path.Join(cacheDirectory, $"{name}.json");
+            var url = GetExchangeLink(league, apiName);
+
+            var data = await LoadFromWebOrBackup<ExchangeOverview>(cacheFile, url, ShouldDownloadFirst(cacheFile));
+            if (data != null)
+            {
+                setter(newData, data);
+            }
+        }
+
+        // Load stash (unique) categories
+        foreach (var (name, apiName, setter) in StashCategories)
+        {
+            var cacheFile = Path.Join(cacheDirectory, $"{name}.json");
+            var url = GetStashLink(league, apiName);
+
+            var data = await LoadFromWebOrBackup<StashOverview>(cacheFile, url, ShouldDownloadFirst(cacheFile));
+            if (data != null)
+            {
+                setter(newData, data);
+            }
+        }
+
+        return newData;
     }
 
     private async Task<bool> IsLocalCacheStale(string metadataPath)
@@ -151,9 +198,9 @@ public class DataDownloader
         }
     }
 
-    private async Task<T> LoadFromWebOrBackup<T>(string fileName, string url, bool tryWebFirst) where T : class
+    private async Task<T> LoadFromWebOrBackup<T>(string backupFile, string url, bool tryWebFirst) where T : class
     {
-        var backupFile = Path.Join(DataDirectory, Settings.DataSourceSettings.League.Value, fileName);
+        var fileName = Path.GetFileName(backupFile);
 
         if (tryWebFirst)
         {

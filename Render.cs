@@ -13,6 +13,7 @@ using ExileCore2.PoEMemory.Elements.InventoryElements;
 using ExileCore2.Shared.Cache;
 using ExileCore2.Shared.Enums;
 using ExileCore2.Shared.Helpers;
+using NinjaPricer.API.PoeNinja;
 using NinjaPricer.Enums;
 using static NinjaPricer.Enums.HaggleTypes.HaggleType;
 using RectangleF = ExileCore2.Shared.RectangleF;
@@ -42,6 +43,8 @@ public partial class NinjaPricer
 
     private readonly CachedValue<List<ItemOnGround>> _slowGroundItems;
     private readonly CachedValue<List<ItemOnGround>> _groundItems;
+    private CollectiveApiData _groundPrices;
+    private CollectiveApiData _groundForbiddenRitesPrices;
     private readonly Dictionary<uint, bool> _soundPlayedTracker = new Dictionary<uint, bool>();
 
     public NinjaPricer()
@@ -52,6 +55,12 @@ public partial class NinjaPricer
 
     private List<ItemOnGround> GetItemsOnGround(List<ItemOnGround> previousValue)
     {
+        var prices = CollectedData;
+        var fallbackPrices = _downloader.ForbiddenRitesData;
+        var pricesChanged = _groundPrices != prices || _groundForbiddenRitesPrices != fallbackPrices;
+        _groundPrices = prices;
+        _groundForbiddenRitesPrices = fallbackPrices;
+
         var prevDict = previousValue
             .Where(x => x.Type == GroundItemProcessingType.WorldItem)
             .DistinctBy(x => (x.Item.Element?.Address, x.Item.Entity?.Address))
@@ -64,10 +73,14 @@ public partial class NinjaPricer
                 worldItem.ItemEntity is { IsValid: true } groundItemEntity)
             {
                 var customItem = prevDict.GetValueOrDefault((description.Label?.Address, groundItemEntity.Address))?.Item;
-                if (customItem == null)
+                var isNewItem = customItem == null;
+                customItem ??= new CustomItem(groundItemEntity, description.Label);
+                if (isNewItem || pricesChanged)
                 {
-                    customItem = new CustomItem(groundItemEntity, description.Label);
-                    GetValue(customItem);
+                    if (!isNewItem)
+                        customItem.PriceData = new RelevantPriceData();
+
+                    GetValue(customItem, allowLeagueFallback: true);
                 }
 
                 result.Add(new ItemOnGround(customItem, GroundItemProcessingType.WorldItem, description.ClientRect));
@@ -96,7 +109,7 @@ public partial class NinjaPricer
             }
         }
 
-        GetValue(result.Select(x => x.Item));
+        GetValue(result.Select(x => x.Item), allowLeagueFallback: true);
 
         return result;
     }
@@ -699,6 +712,21 @@ public partial class NinjaPricer
         DrawWorthWidget("Yours\n", true, yourTradeWindowValue, textPosition, 2, Settings.VisualPriceSettings.FontColor, true, []);
     }
 
+    private string FormatGroundPrice(RelevantPriceData price)
+    {
+        var showInChaos = Settings.VisualPriceSettings.ShowPricesInChaos;
+        var chaosRate = price.ForbiddenRitesChaosRate ?? ChaosPrice;
+        var divisor = showInChaos && chaosRate > 0 ? chaosRate : 1;
+        var text = (price.MinChaosValue / divisor).FormatNumber(2);
+        if (price.MaxChaosValue > price.MinChaosValue)
+            text += $"-{(price.MaxChaosValue / divisor).FormatNumber(2)}";
+
+        if (price.ForbiddenRitesChaosRate != null)
+            text += showInChaos && chaosRate <= 0 ? " ex FR" : " FR";
+
+        return text;
+    }
+
     private void ProcessItemsOnGround()
     {
         if (!Settings.GroundItemSettings.PriceItemsOnGround && !Settings.UniqueIdentificationSettings.ShowRealUniqueNameOnGround && !Settings.GroundItemSettings.PriceHeistRewards) return;
@@ -732,7 +760,7 @@ public partial class NinjaPricer
                                     .Select(x => _soundFiles.GetValueOrDefault(x))
                                     .FirstOrDefault(x => x != null)
                                 : null;
-                        if (item.PriceData.MaxChaosValue >= Settings.SoundNotificationSettings.ValueThreshold ||
+                        if ((item.PriceData.ForbiddenRitesChaosRate == null && item.PriceData.MaxChaosValue >= Settings.SoundNotificationSettings.ValueThreshold) ||
                             Settings.SoundNotificationSettings.PlayCustomSoundsIfBelowThreshold && matchingCustomFile != null)
                         {
                             if (_soundPlayedTracker.TryAdd(item.EntityId, true))
@@ -774,9 +802,7 @@ public partial class NinjaPricer
                                 : item.PriceData.MinChaosValue > 0) &&
                             (!Settings.GroundItemSettings.OnlyPriceUniquesOnGround || item.Rarity == ItemRarity.Unique))
                         {
-                            var s = ConvertToVisual(item.PriceData.MinChaosValue).FormatNumber(2);
-                            if (item.PriceData.MaxChaosValue > item.PriceData.MinChaosValue)
-                                s += $"-{ConvertToVisual(item.PriceData.MaxChaosValue).FormatNumber(2)}";
+                            var s = FormatGroundPrice(item.PriceData);
 
                             using (Graphics.SetTextScale(Settings.GroundItemSettings.GroundPriceTextScale))
                             {
@@ -841,11 +867,7 @@ public partial class NinjaPricer
                     {
                         if (item.PriceData.MinChaosValue > 0)
                         {
-                            var s = ConvertToVisual(item.PriceData.MinChaosValue).FormatNumber(2);
-                            if (item.PriceData.MaxChaosValue > item.PriceData.MinChaosValue)
-                            {
-                                s += $"-{ConvertToVisual(item.PriceData.MaxChaosValue).FormatNumber(2)}";
-                            }
+                            var s = FormatGroundPrice(item.PriceData);
 
                             using (Graphics.SetTextScale(Settings.GroundItemSettings.GroundPriceTextScale))
                             {

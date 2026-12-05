@@ -104,7 +104,7 @@ public partial class NinjaPricer
         }
     }
 
-    private void GetValue(IEnumerable<CustomItem> items)
+    private void GetValue(IEnumerable<CustomItem> items, bool allowLeagueFallback = false)
     {
         if (items == null)
         {
@@ -113,7 +113,7 @@ public partial class NinjaPricer
 
         foreach (var customItem in items)
         {
-            GetValue(customItem);
+            GetValue(customItem, allowLeagueFallback);
         }
     }
 
@@ -132,7 +132,7 @@ public partial class NinjaPricer
         return items;
     }
 
-    private StashOverview GetMatchingUniqueData(CollectiveApiData root, ItemTypes type)
+    private static StashOverview GetMatchingUniqueData(CollectiveApiData root, ItemTypes type)
     {
         return type switch
         {
@@ -148,7 +148,7 @@ public partial class NinjaPricer
         };
     }
 
-    private ExchangeOverview GetMatchingExchangeData(CollectiveApiData root, ItemTypes type)
+    private static ExchangeOverview GetMatchingExchangeData(CollectiveApiData root, ItemTypes type)
     {
         return type switch
         {
@@ -171,101 +171,22 @@ public partial class NinjaPricer
         };
     }
 
-    private void GetValue(CustomItem item)
+    private void GetValue(CustomItem item, bool allowLeagueFallback = false)
     {
         try
         {
-            if (!Settings.ValuationDisablingSettings.IsValuationDisabled(item.ItemType))
+            if (Settings.ValuationDisablingSettings.IsValuationDisabled(item.ItemType) || CollectedData is not { } prices)
+                return;
+
+            ApplyPrice(item, prices);
+            if (allowLeagueFallback && !(item.PriceData.MinChaosValue > 0) &&
+                prices.League == DataDownloader.StandardLeague &&
+                Settings.DataSourceSettings.League.Value == DataDownloader.StandardLeague &&
+                _downloader.ForbiddenRitesData is { } fallbackPrices)
             {
-                switch (item.ItemType) // easier to get data for each item type and handle logic based on that
-                {
-                    case ItemTypes.Currency:
-                    {
-                        if (item.BaseName == "Exalted Orb")
-                        {
-                            item.PriceData.MinChaosValue = item.CurrencyInfo.StackSize;
-                            break;
-                        }
-
-                        var (pricedStack, pricedItem) = item.CurrencyInfo.IsShard && TryGetShardParent(item.BaseName, out var shardParent)
-                            ? (item.CurrencyInfo.MaxStackSize > 0 ? item.CurrencyInfo.MaxStackSize : 20, shardParent)
-                            : (1, item.BaseName);
-                        var currencySearch = CollectedData.Currency?.LinesByName.GetValueOrDefault(pricedItem);
-                        if (currencySearch != null)
-                        {
-                            item.PriceData.MinChaosValue = item.CurrencyInfo.StackSize * currencySearch.Value.Line.PrimaryValue * CollectedData.Currency.PrimaryToExaltedRate / pricedStack;
-                            item.PriceData.ChangeInLast7Days = currencySearch.Value.Line.Sparkline?.TotalChange ?? 0;
-                            item.PriceData.DetailsId = currencySearch.Value.Item.DetailsId;
-                        }
-
-                        break;
-                    }
-                    case ItemTypes.Fragment:
-                    {
-                        var (pricedStack, pricedItem) = item.CurrencyInfo.IsShard && TryGetShardParent(item.BaseName, out var shardParent)
-                            ? (item.CurrencyInfo.MaxStackSize > 0 ? item.CurrencyInfo.MaxStackSize : 20, shardParent)
-                            : (1, item.BaseName);
-                        var fragmentSearch = CollectedData.Fragments?.LinesByName.GetValueOrDefault(pricedItem);
-                        if (fragmentSearch != null)
-                        {
-                            item.PriceData.MinChaosValue = item.CurrencyInfo.StackSize * fragmentSearch.Value.Line.PrimaryValue * CollectedData.Fragments.PrimaryToExaltedRate / pricedStack;
-                            item.PriceData.ChangeInLast7Days = fragmentSearch.Value.Line.Sparkline?.TotalChange ?? 0;
-                            item.PriceData.DetailsId = fragmentSearch.Value.Item.DetailsId;
-                        }
-
-                        break;
-                    }
-                    case ItemTypes.Tablet:
-                    {
-                        var match = CollectedData.Tablets.Lines
-                            .FirstOrDefault(x => x.BaseType == item.BaseName && x.Variant == item.Rarity.ToString());
-                        if (match != null)
-                        {
-                            item.PriceData.MinChaosValue = match.PrimaryValue * CollectedData.Tablets.PrimaryToExaltedRate;
-                            item.PriceData.ChangeInLast7Days = match.Sparkline?.TotalChange ?? 0;
-                            item.PriceData.DetailsId = match.DetailsId;
-                        }
-
-                        break;
-                    }
-                    case var v when GetMatchingExchangeData(CollectedData, v) is { } data:
-                        var genericCurrencySearch = data.LinesByName.GetValueOrDefault(item.BaseName);
-                        if (genericCurrencySearch != default)
-                        {
-                            item.PriceData.MinChaosValue = item.CurrencyInfo.StackSize * genericCurrencySearch.Line.PrimaryValue * data.PrimaryToExaltedRate;
-                            item.PriceData.ChangeInLast7Days = genericCurrencySearch.Line.Sparkline?.TotalChange ?? 0;
-                            item.PriceData.DetailsId = genericCurrencySearch.Item.DetailsId;
-                        }
-
-                        break;
-                    case var v when GetMatchingUniqueData(CollectedData, v) is { } stashData:
-                    {
-                        var matches = stashData.Lines
-                            .Where(x => x.Name == item.UniqueName || item.UniqueNameCandidates.Contains(x.Name))
-                            .ToList();
-
-                        if (matches.Count == 1)
-                        {
-                            item.PriceData.MinChaosValue = matches[0].PrimaryValue * stashData.PrimaryToExaltedRate;
-                            item.PriceData.ChangeInLast7Days = matches[0].Sparkline?.TotalChange ?? 0;
-                            item.PriceData.DetailsId = matches[0].DetailsId;
-                        }
-                        else if (matches.Count > 1)
-                        {
-                            item.PriceData.MinChaosValue = matches.Min(x => x.PrimaryValue) * stashData.PrimaryToExaltedRate;
-                            item.PriceData.MaxChaosValue = matches.Max(x => x.PrimaryValue) * stashData.PrimaryToExaltedRate;
-                            item.PriceData.ChangeInLast7Days = 0;
-                            item.PriceData.DetailsId = matches[0].DetailsId;
-                        }
-                        else
-                        {
-                            item.PriceData.MinChaosValue = 0;
-                            item.PriceData.ChangeInLast7Days = 0;
-                        }
-
-                        break;
-                    }
-                }
+                ApplyPrice(item, fallbackPrices);
+                if (item.PriceData.MinChaosValue > 0)
+                    item.PriceData.ForbiddenRitesChaosRate = fallbackPrices.ChaosToExaltedRate;
             }
         }
         catch (Exception)
@@ -276,6 +197,96 @@ public partial class NinjaPricer
         {
             item.PriceData.MinChaosValue = Math.Max(0, item.PriceData.MinChaosValue);
             item.PriceData.MaxChaosValue = Math.Max(item.PriceData.MaxChaosValue, item.PriceData.MinChaosValue);
+        }
+    }
+
+    private static void ApplyPrice(CustomItem item, CollectiveApiData prices)
+    {
+        switch (item.ItemType) // easier to get data for each item type and handle logic based on that
+        {
+            case ItemTypes.Currency:
+            {
+                if (item.BaseName == "Exalted Orb")
+                {
+                    item.PriceData.MinChaosValue = item.CurrencyInfo.StackSize;
+                    break;
+                }
+
+                var (pricedStack, pricedItem) = item.CurrencyInfo.IsShard && TryGetShardParent(item.BaseName, out var shardParent)
+                    ? (item.CurrencyInfo.MaxStackSize > 0 ? item.CurrencyInfo.MaxStackSize : 20, shardParent)
+                    : (1, item.BaseName);
+                if (prices.Currency is { } data && data.LinesByName.TryGetValue(pricedItem, out var currencySearch))
+                {
+                    item.PriceData.MinChaosValue = item.CurrencyInfo.StackSize * currencySearch.Line.PrimaryValue * data.PrimaryToExaltedRate / pricedStack;
+                    item.PriceData.ChangeInLast7Days = currencySearch.Line.Sparkline?.TotalChange ?? 0;
+                    item.PriceData.DetailsId = currencySearch.Item.DetailsId;
+                }
+
+                break;
+            }
+            case ItemTypes.Fragment:
+            {
+                var (pricedStack, pricedItem) = item.CurrencyInfo.IsShard && TryGetShardParent(item.BaseName, out var shardParent)
+                    ? (item.CurrencyInfo.MaxStackSize > 0 ? item.CurrencyInfo.MaxStackSize : 20, shardParent)
+                    : (1, item.BaseName);
+                if (prices.Fragments is { } data && data.LinesByName.TryGetValue(pricedItem, out var fragmentSearch))
+                {
+                    item.PriceData.MinChaosValue = item.CurrencyInfo.StackSize * fragmentSearch.Line.PrimaryValue * data.PrimaryToExaltedRate / pricedStack;
+                    item.PriceData.ChangeInLast7Days = fragmentSearch.Line.Sparkline?.TotalChange ?? 0;
+                    item.PriceData.DetailsId = fragmentSearch.Item.DetailsId;
+                }
+
+                break;
+            }
+            case ItemTypes.Tablet:
+            {
+                var match = prices.Tablets?.Lines?.FirstOrDefault(x => x.BaseType == item.BaseName && x.Variant == item.Rarity.ToString());
+                if (match != null)
+                {
+                    item.PriceData.MinChaosValue = match.PrimaryValue * prices.Tablets.PrimaryToExaltedRate;
+                    item.PriceData.ChangeInLast7Days = match.Sparkline?.TotalChange ?? 0;
+                    item.PriceData.DetailsId = match.DetailsId;
+                }
+
+                break;
+            }
+            case var v when GetMatchingExchangeData(prices, v) is { } exchangeData:
+                var genericCurrencySearch = exchangeData.LinesByName.GetValueOrDefault(item.BaseName);
+                if (genericCurrencySearch != default)
+                {
+                    item.PriceData.MinChaosValue = item.CurrencyInfo.StackSize * genericCurrencySearch.Line.PrimaryValue * exchangeData.PrimaryToExaltedRate;
+                    item.PriceData.ChangeInLast7Days = genericCurrencySearch.Line.Sparkline?.TotalChange ?? 0;
+                    item.PriceData.DetailsId = genericCurrencySearch.Item.DetailsId;
+                }
+
+                break;
+            case var v when GetMatchingUniqueData(prices, v) is { Lines: not null } stashData:
+            {
+                var matches = stashData.Lines
+                    .Where(x => x.PrimaryValue > 0 && (x.Name == item.UniqueName || item.UniqueNameCandidates.Contains(x.Name)))
+                    .ToList();
+
+                if (matches.Count == 1)
+                {
+                    item.PriceData.MinChaosValue = matches[0].PrimaryValue * stashData.PrimaryToExaltedRate;
+                    item.PriceData.ChangeInLast7Days = matches[0].Sparkline?.TotalChange ?? 0;
+                    item.PriceData.DetailsId = matches[0].DetailsId;
+                }
+                else if (matches.Count > 1)
+                {
+                    item.PriceData.MinChaosValue = matches.Min(x => x.PrimaryValue) * stashData.PrimaryToExaltedRate;
+                    item.PriceData.MaxChaosValue = matches.Max(x => x.PrimaryValue) * stashData.PrimaryToExaltedRate;
+                    item.PriceData.ChangeInLast7Days = 0;
+                    item.PriceData.DetailsId = matches[0].DetailsId;
+                }
+                else
+                {
+                    item.PriceData.MinChaosValue = 0;
+                    item.PriceData.ChangeInLast7Days = 0;
+                }
+
+                break;
+            }
         }
     }
 
