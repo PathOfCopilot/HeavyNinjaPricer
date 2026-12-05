@@ -46,7 +46,7 @@ public partial class NinjaPricer
     private CollectiveApiData _groundPrices;
     private CollectiveApiData _groundChallengePrices;
     private readonly Dictionary<uint, bool> _soundPlayedTracker = new Dictionary<uint, bool>();
-    private readonly HashSet<(uint WorldItemId, uint ItemId)> _currencySoundPlayedTracker = new();
+    private readonly HashSet<(uint WorldItemId, uint ItemId)> _namedSoundPlayedTracker = new();
 
     public NinjaPricer()
     {
@@ -737,40 +737,29 @@ public partial class NinjaPricer
     {
         var sounds = Settings.SoundNotificationSettings;
         var dropKey = (worldItemId, item.EntityId);
-        if (!sounds.Enabled || _currencySoundPlayedTracker.Contains(dropKey)) return;
+        if (!sounds.Enabled || _namedSoundPlayedTracker.Contains(dropKey)) return;
 
         var price = item.PriceData;
-        var aboveThreshold = CurrencySoundCatalog.MeetsPriceThreshold(
-            price.MaxChaosValue, price.FallbackChaosRate.HasValue, sounds.ValueThreshold.Value);
-        if (aboveThreshold && sounds.PlayCurrencySounds && dropKey != default &&
-            CurrencySoundCatalog.Find(_currencySoundFiles, item.BaseName) is { } currencyFile &&
-            TryPlayDropSound(currencyFile))
+        if (!CurrencySoundCatalog.MeetsPriceThreshold(
+                price.MaxChaosValue, price.FallbackChaosRate.HasValue, sounds.ValueThreshold.Value)) return;
+
+        var uniqueName = item.Rarity == ItemRarity.Unique
+            ? CurrencySoundCatalog.ResolveUniqueName(item.IsIdentified, item.UniqueName, item.UniqueNameCandidates)
+            : null;
+        var namedFile = CurrencySoundCatalog.Find(_soundFiles, uniqueName);
+        if (sounds.PlayCurrencySounds)
+            namedFile ??= CurrencySoundCatalog.Find(_uniqueSoundFiles, uniqueName) ??
+                          CurrencySoundCatalog.Find(_currencySoundFiles, item.BaseName);
+
+        if (namedFile != null && dropKey != default && TryPlayDropSound(namedFile))
         {
-            _currencySoundPlayedTracker.Add(dropKey);
+            _namedSoundPlayedTracker.Add(dropKey);
             return;
         }
 
-        if (_soundPlayedTracker.ContainsKey(item.EntityId)) return;
-
-        var matchingUniqueFile = item.UniqueNameCandidates
-            .DefaultIfEmpty(item.UniqueName)
-            .Where(name => !string.IsNullOrEmpty(name))
-            .Select(name => _soundFiles.GetValueOrDefault(name))
-            .FirstOrDefault(path => path != null);
-        if (!aboveThreshold && !(sounds.PlayCustomSoundsIfBelowThreshold && matchingUniqueFile != null)) return;
-
-        var playDefault = CurrencySoundCatalog.ShouldPlayDefaultSound(
-            sounds.PlayCurrencySounds, _currencySoundFiles.Count != 0, sounds.PlayDefaultSoundWithCurrencySounds);
-        if (!playDefault && matchingUniqueFile == null) return;
-
-        _soundPlayedTracker.TryAdd(item.EntityId, true);
-        if (matchingUniqueFile != null)
-        {
-            if (TryPlayDropSound(matchingUniqueFile)) return;
-            LogError($"Unable to find {matchingUniqueFile}. Reload the sound list to update your preferences.");
-        }
-
-        if (!playDefault) return;
+        if (!CurrencySoundCatalog.ShouldPlayDefaultSound(sounds.PlayCurrencySounds,
+                _currencySoundFiles.Count != 0 || _uniqueSoundFiles.Count != 0, sounds.PlayDefaultSoundWithCurrencySounds) ||
+            !_soundPlayedTracker.TryAdd(item.EntityId, true)) return;
 
         var defaultFile = Path.Join(ConfigDirectory, DefaultWav);
         if (!TryPlayDropSound(defaultFile))
@@ -792,7 +781,8 @@ public partial class NinjaPricer
     {
         var sounds = Settings.SoundNotificationSettings;
         if (!Settings.GroundItemSettings.PriceItemsOnGround && !Settings.UniqueIdentificationSettings.ShowRealUniqueNameOnGround &&
-            !Settings.GroundItemSettings.PriceHeistRewards && !(sounds.Enabled && sounds.PlayCurrencySounds && _currencySoundFiles.Count != 0)) return;
+            !Settings.GroundItemSettings.PriceHeistRewards && !(sounds.Enabled && (_soundFiles.Count > 1 ||
+                sounds.PlayCurrencySounds && (_currencySoundFiles.Count != 0 || _uniqueSoundFiles.Count != 0)))) return;
         //this window allows us to change the size of the text we draw to the background list
         //yeah, it's weird
         ImGui.Begin("lmao",

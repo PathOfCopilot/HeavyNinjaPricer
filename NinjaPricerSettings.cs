@@ -344,7 +344,7 @@ public class SoundNotificationSettings
     [JsonIgnore]
     public CustomNode Information { get; set; } = new CustomNode(() =>
     {
-        ImGui.Text($"By default, plays {NinjaPricer.DefaultWav} in the plugin's config directory.\nTo customize sounds per unique, create UniqueName.wav in the same directory.\nCurrency alerts match item names to WAV files in the CurrencySounds folder and its subfolders.");
+        ImGui.Text($"By default, plays {NinjaPricer.DefaultWav} in the plugin's config directory.\nTo customize sounds per unique, create UniqueName.wav in the same directory.\nNamed alerts use WAV files in CurrencySounds and UniqueSounds, including subfolders. All alerts require a price from the selected market.");
     });
 
     [JsonIgnore]
@@ -362,12 +362,11 @@ public class SoundNotificationSettings
     public RangeNode<float> Volume { get; set; } = new(1, 0, 2);
     [Menu(null, "Minimum drop value in Exalted Orbs")]
     public RangeNode<int> ValueThreshold { get; set; } = new(50, 0, 100000);
-    public ToggleNode PlayCustomSoundsIfBelowThreshold { get; set; } = new ToggleNode(true);
 
-    [Menu(null, "Use a matching currency WAV when the selected market price meets the Exalted Orb threshold")]
+    [Menu(null, "Play named alerts from the built-in currency, tablet, logbook and unique sound packs")]
     public ToggleNode PlayCurrencySounds { get; set; } = new ToggleNode(true);
 
-    [Menu(null, "Keep the default alert for drops without a named WAV when currency sounds are active")]
+    [Menu(null, "Keep the default alert for drops without a named WAV when the sound packs are active")]
     public ToggleNode PlayDefaultSoundWithCurrencySounds { get; set; } = new ToggleNode(false);
 }
 

@@ -15,6 +15,10 @@ The plugin can also show the overall worth of a stash tab or inventory.
 Item that aren't available in the data show 0c as price.
 Item that have multiple variants show a range between the lowest and highest cost. The plugin can't differentiate between them.
 
-## Currency drop sounds
+## Named drop sounds
 
-NinjaPricer installs the included named WAV files into `config/NinjaPricer/CurrencySounds` on startup and when reloading the sound list. Missing files are restored from the plugin assembly without an internet connection. Existing WAV files are kept as-is, so you can also add or replace files in this folder and its subfolders. Reload the sound list or restart the overlay. **Play Currency Sounds** under **Sound Notification Settings** can turn these alerts off. The alert uses the displayed world item's base name and the existing alert volume and threshold in Exalted Orbs. Only prices from the selected market count toward this threshold. When a matching currency WAV exists, it replaces the default price alert. When currency sounds are active, the default alert is muted unless **Play Default Sound With Currency Sounds** is enabled. Currency alerts play once per ground drop, so the same label does not replay when it leaves and re-enters view, while a new drop can play its alert.
+On startup and when reloading the sound list, NinjaPricer restores missing WAV files from the plugin assembly into `config/NinjaPricer/CurrencySounds` and `config/NinjaPricer/UniqueSounds`. You can replace or add files in those folders and their subfolders. A WAV for a unique in the main configuration folder takes precedence over the included version.
+
+Currency, precursor tablets, and Expedition Logbooks select a WAV by their base names. Unique drops use their identified name or the sole possible name from their item art. The included 30 uniques were selected using the Forbidden Rites market.
+
+All alerts share the existing volume and Exalted Orb threshold and require a positive price from the selected market. Tablet prices are matched by rarity, and Expedition Logbook uses the market's single quote. **Play Currency Sounds** controls the included named sound packs. A matching WAV replaces the default alert. Enable **Play Default Sound With Currency Sounds** to also hear the default sound on a priced drop without a matching WAV. A named alert plays once per ground drop.

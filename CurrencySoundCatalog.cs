@@ -9,6 +9,8 @@ internal static class CurrencySoundCatalog
 {
     internal const string DirectoryName = "CurrencySounds";
     internal const string EmbeddedPackName = "CurrencySounds.zip";
+    internal const string UniqueDirectoryName = "UniqueSounds";
+    internal const string EmbeddedUniquePackName = "UniqueSounds.zip";
 
     internal static void RestoreMissingSounds(string directory, Stream pack)
     {
@@ -73,6 +75,11 @@ internal static class CurrencySoundCatalog
     internal static bool ShouldPlayDefaultSound(bool currencyAlertsEnabled, bool hasCurrencySounds, bool playDefaultWithCurrencySounds)
     {
         return !currencyAlertsEnabled || !hasCurrencySounds || playDefaultWithCurrencySounds;
+    }
+
+    internal static string ResolveUniqueName(bool identified, string identifiedName, IReadOnlyList<string> candidates)
+    {
+        return identified ? identifiedName : candidates is { Count: 1 } ? candidates[0] : null;
     }
 
     internal static string Find(IReadOnlyDictionary<string, string> files, string baseName)

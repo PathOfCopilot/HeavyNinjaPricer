@@ -33,6 +33,7 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
     private readonly DataDownloader _downloader = new DataDownloader();
     private Dictionary<string, string> _soundFiles = [];
     private Dictionary<string, string> _currencySoundFiles = [];
+    private Dictionary<string, string> _uniqueSoundFiles = [];
 
     public override bool Initialise()
     {
@@ -84,7 +85,7 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
         Settings.SoundNotificationSettings.ResetEntityNotificationFlags.OnPressed += () =>
         {
             _soundPlayedTracker.Clear();
-            _currencySoundPlayedTracker.Clear();
+            _namedSoundPlayedTracker.Clear();
         };
         Settings.SoundNotificationSettings.OpenConfigDirectory.OnPressed += () =>
         {
@@ -112,25 +113,35 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
             .DistinctBy(x => x.Item1, StringComparer.InvariantCultureIgnoreCase)
             .ToDictionary(x => x.Item1, x => x.x, StringComparer.InvariantCultureIgnoreCase);
 
-        var currencySoundsDirectory = Path.Join(ConfigDirectory, CurrencySoundCatalog.DirectoryName);
+        _currencySoundFiles = ReloadEmbeddedSounds(
+            CurrencySoundCatalog.DirectoryName, CurrencySoundCatalog.EmbeddedPackName, _currencySoundFiles);
+        _uniqueSoundFiles = ReloadEmbeddedSounds(
+            CurrencySoundCatalog.UniqueDirectoryName, CurrencySoundCatalog.EmbeddedUniquePackName, _uniqueSoundFiles);
+    }
+
+    private Dictionary<string, string> ReloadEmbeddedSounds(
+        string directoryName, string resourceName, Dictionary<string, string> previousFiles)
+    {
+        var directory = Path.Join(ConfigDirectory, directoryName);
         try
         {
-            using var pack = Assembly.GetExecutingAssembly().GetManifestResourceStream(CurrencySoundCatalog.EmbeddedPackName)
-                             ?? throw new InvalidDataException("The embedded currency sound pack is missing.");
-            CurrencySoundCatalog.RestoreMissingSounds(currencySoundsDirectory, pack);
+            using var pack = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName)
+                             ?? throw new InvalidDataException($"The embedded sound pack {resourceName} is missing.");
+            CurrencySoundCatalog.RestoreMissingSounds(directory, pack);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            LogError($"Unable to restore missing currency alert sounds: {ex.Message}");
+            LogError($"Unable to restore missing sounds in {directoryName}: {ex.Message}");
         }
 
         try
         {
-            _currencySoundFiles = CurrencySoundCatalog.Load(currencySoundsDirectory);
+            return CurrencySoundCatalog.Load(directory);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            LogError($"Unable to reload currency alert sounds: {ex.Message}");
+            LogError($"Unable to reload sounds in {directoryName}: {ex.Message}");
+            return previousFiles;
         }
     }
 
@@ -138,7 +149,7 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
     {
         _inspectedItem = null;
         _soundPlayedTracker.Clear();
-        _currencySoundPlayedTracker.Clear();
+        _namedSoundPlayedTracker.Clear();
         UniqueArtMapping = GetUniqueArtMapping();
         SyncCurrentLeague();
     }
