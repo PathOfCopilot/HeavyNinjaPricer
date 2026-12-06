@@ -26,6 +26,7 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
     private Dictionary<string, string> _soundFiles = [];
     private Dictionary<string, string> _currencySoundFiles = [];
     private Dictionary<string, string> _uniqueSoundFiles = [];
+    private DropSoundQueue _dropSounds;
 
     public override bool Initialise()
     {
@@ -77,8 +78,20 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
         GameController.PluginBridge.SaveMethod("NinjaPrice.GetRunestoneRewardQuote",
             (Func<BaseItemType, (double? ExaltedValue, bool IsLeague)>)GetRunestoneRewardQuote);
 
+        _dropSounds = new DropSoundQueue(message => LogError(message));
+        Settings.SoundNotificationSettings.Enabled.OnValueChanged += (_, _) =>
+        {
+            if (!Settings.SoundNotificationSettings.Enabled.Value)
+                _dropSounds.ClearPending();
+        };
+        Settings.Enable.OnValueChanged += (_, _) =>
+        {
+            if (!Settings.Enable.Value)
+                _dropSounds.ClearPending();
+        };
         Settings.SoundNotificationSettings.ResetEntityNotificationFlags.OnPressed += () =>
         {
+            _dropSounds.ClearPending();
             _soundPlayedTracker.Clear();
             _namedSoundPlayedTracker.Clear();
         };
@@ -90,6 +103,12 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
         ReloadSoundList();
 
         return true;
+    }
+
+    public override void Dispose()
+    {
+        _dropSounds?.Dispose();
+        base.Dispose();
     }
 
     private void ReloadSoundList()

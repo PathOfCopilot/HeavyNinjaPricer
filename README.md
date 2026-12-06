@@ -27,3 +27,7 @@ Currency, precursor tablets, and Expedition Logbooks select a WAV by their base 
 Prices follow the active character automatically. League characters use their own league's market for prices and alerts. SSF characters use the corresponding trade market as a reference. On Standard, a missing ground quote can use the current trade league's quote, marked `[L]`. All alerts share the existing volume and Exalted Orb threshold, applied in the quote's own market. A drop without a positive quote stays silent.
 
 Tablet prices are matched by rarity, and Expedition Logbook uses the market's single quote. **Play Currency Sounds** controls the included named sound packs. A matching WAV replaces the default alert. Enable **Play Default Sound With Currency Sounds** to also hear the default sound on a priced drop without a matching WAV. A named alert plays once per ground drop.
+
+### Drop alert playback
+
+Drop alerts play in the order NinjaPricer detects them. Each WAV finishes before the next starts. The sound notification volume applies to the file queued for playback. Turning off notifications clears the pending alerts, and an alert already playing can finish.

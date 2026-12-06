@@ -28,6 +28,9 @@
       <HintPath>$(exileCore2Package)\Hexa.NET.ImGui.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="NAudio" HintPath="$(exileCore2Package)\NAudio.dll" Private="false" />
+    <Reference Include="NAudio.Core" HintPath="$(exileCore2Package)\NAudio.Core.dll" Private="false" />
+    <Reference Include="NAudio.WinMM" HintPath="$(exileCore2Package)\NAudio.WinMM.dll" Private="false" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="morelinq" Version="4.0.0" />

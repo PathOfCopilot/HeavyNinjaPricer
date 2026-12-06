@@ -766,7 +766,7 @@ public partial class NinjaPricer
             namedFile ??= CurrencySoundCatalog.Find(_uniqueSoundFiles, uniqueName) ??
                           CurrencySoundCatalog.Find(_currencySoundFiles, item.BaseName);
 
-        if (namedFile != null && dropKey != default && TryPlayDropSound(namedFile))
+        if (namedFile != null && dropKey != default && TryQueueDropSound(namedFile))
         {
             _namedSoundPlayedTracker.Add(dropKey);
             return;
@@ -777,20 +777,12 @@ public partial class NinjaPricer
             !_soundPlayedTracker.TryAdd(item.EntityId, true)) return;
 
         var defaultFile = Path.Join(ConfigDirectory, DefaultWav);
-        if (!TryPlayDropSound(defaultFile))
+        if (!TryQueueDropSound(defaultFile))
             LogError($"Unable to find {defaultFile}. Reload the sound list to recreate it, or disable sound notifications.");
     }
 
-    private bool TryPlayDropSound(string path)
-    {
-        if (!File.Exists(path)) return false;
-
-        if (!GameController.SoundController.HasSound(path))
-            GameController.SoundController.PreloadSound(path);
-
-        GameController.SoundController.PlaySound(path, Settings.SoundNotificationSettings.Volume);
-        return true;
-    }
+    private bool TryQueueDropSound(string path) =>
+        _dropSounds.TryEnqueue(path, Settings.SoundNotificationSettings.Volume.Value);
 
     private void ProcessItemsOnGround()
     {
