@@ -162,6 +162,7 @@ public partial class NinjaPricer
         // Everything is updated, lets check if we should draw
         if (ShouldUpdateValues())
         {
+            var isRitualRewardList = false;
             // Format stash items
             ItemList = StashPanel.IsVisible && tabType != null ? StashPanel.VisibleStash?.VisibleInventoryItems?.ToList() ?? [] : [];
             if (ItemList.Count == 0)
@@ -170,6 +171,7 @@ public partial class NinjaPricer
                     GameController.Game.IngameState.IngameUi.RitualWindow is { IsVisible: true, Items: { Count: > 0 } ritualItems })
                 {
                     ItemList = ritualItems;
+                    isRitualRewardList = true;
                 }
                 else if (Settings.LeagueSpecificSettings.ShowPurchaseWindowPrices &&
                          GameController.Game.IngameState.IngameUi.PurchaseWindow?.TabContainer?.VisibleStash is { IsVisible: true, VisibleInventoryItems: { Count: > 0 } purchaseWindowItems })
@@ -189,7 +191,8 @@ public partial class NinjaPricer
                 LogMessage($"{GetCurrentMethod()}.Render() Looping if (ShouldUpdateValues())", 5,
                     Color.LawnGreen);
 
-            GetValue(FormattedItemList);
+            foreach (var item in FormattedItemList)
+                GetValue(item, allowLeagueFallback: isRitualRewardList && item.Rarity == ItemRarity.Unique);
         }
 
         // Gather all information needed before rendering as we only want to iterate through the list once
@@ -242,6 +245,8 @@ public partial class NinjaPricer
         ProcessHoveredItem();
         VisibleInventoryValue();
         ProcessExchangeCurrencyPicker();
+        var showRitualPrices = Settings.LeagueSpecificSettings.ShowRitualWindowPrices &&
+            GameController.IngameState.IngameUi.RitualWindow is { IsVisible: true };
 
         if (StashPanel.IsVisible)
         {
@@ -258,14 +263,14 @@ public partial class NinjaPricer
                 PriceBoxOverItem(customItem, null, null, null, layout);
             }
         }
-        else if (Settings.LeagueSpecificSettings.ShowRitualWindowPrices && GameController.IngameState.IngameUi.RitualWindow.IsVisible ||
+        else if (showRitualPrices ||
                  Settings.LeagueSpecificSettings.ShowPurchaseWindowPrices && (GameController.IngameState.IngameUi.PurchaseWindow.IsVisible ||
                                                                               GameController.IngameState.IngameUi.PurchaseWindowHideout.IsVisible))
         {
             if (!Settings.PriceOverlaySettings.Show || Settings.PriceOverlaySettings.DoNotDrawWhileAnItemIsHovered && HoveredItem != null) return;
             foreach (var customItem in ItemsToDrawList.Where(customItem => customItem.ItemType != ItemTypes.None))
             {
-                DrawItemPriceInline(customItem);
+                DrawItemPriceInline(customItem, showRitualPrices && customItem.Rarity == ItemRarity.Unique);
             }
         }
     }
@@ -337,9 +342,19 @@ public partial class NinjaPricer
         }
     }
 
-    private void DrawItemPriceInline(CustomItem customItem)
+    private string FormatInlinePrice(RelevantPriceData price, bool showUniqueRange)
     {
-        var text = ConvertToVisual(customItem.PriceData.MinChaosValue).FormatNumber(Settings.VisualPriceSettings.SignificantDigits.Value);
+        var digits = Settings.VisualPriceSettings.SignificantDigits.Value;
+        if (showUniqueRange)
+            return IsPositivePrice(price.MinChaosValue) ? FormatPriceRange(price, digits) : "?";
+
+        return ConvertToVisual(price.MinChaosValue).FormatNumber(digits);
+    }
+
+    private void DrawItemPriceInline(CustomItem customItem, bool showUniqueRange)
+    {
+        var price = customItem.PriceData;
+        var text = FormatInlinePrice(price, showUniqueRange);
         var textSize = Graphics.MeasureText(text);
         var topRight = customItem.Element.GetClientRectCache.TopRight;
         if (HoveredItemTooltipRect?.Intersects(new RectangleF(topRight.X - textSize.X, topRight.Y, textSize.X, textSize.Y)) ?? false)
@@ -347,7 +362,9 @@ public partial class NinjaPricer
             return;
         }
 
-        var (textColor, backgroundColor) = GetOverlayColors(customItem.PriceData.MinChaosValue);
+        var (textColor, backgroundColor) = GetOverlayColors(price.MinChaosValue);
+        if (showUniqueRange)
+            textColor = GetFallbackPriceColor(price, textColor);
         var textCenter = new Vector2(topRight.X - textSize.X / 2, topRight.Y);
         Graphics.DrawTextWithBackground(text,
             textCenter,
@@ -713,19 +730,19 @@ public partial class NinjaPricer
         DrawWorthWidget("Yours\n", true, yourTradeWindowValue, textPosition, 2, Settings.VisualPriceSettings.FontColor, true, []);
     }
 
-    private static Color GetGroundPriceColor(RelevantPriceData price, Color defaultColor)
+    private static Color GetFallbackPriceColor(RelevantPriceData price, Color defaultColor)
     {
         return price.FallbackChaosRate != null ? Color.LightSkyBlue : defaultColor;
     }
 
-    private string FormatGroundPrice(RelevantPriceData price)
+    private string FormatPriceRange(RelevantPriceData price, int significantDigits = 2)
     {
         var showInChaos = Settings.VisualPriceSettings.ShowPricesInChaos;
         var chaosRate = price.FallbackChaosRate ?? ChaosPrice;
         var divisor = showInChaos && chaosRate > 0 ? chaosRate : 1;
-        var text = (price.MinChaosValue / divisor).FormatNumber(2);
+        var text = (price.MinChaosValue / divisor).FormatNumber(significantDigits);
         if (price.MaxChaosValue > price.MinChaosValue)
-            text += $"-{(price.MaxChaosValue / divisor).FormatNumber(2)}";
+            text += $"-{(price.MaxChaosValue / divisor).FormatNumber(significantDigits)}";
 
         if (price.FallbackChaosRate != null)
             text += showInChaos && chaosRate <= 0 ? " ex [L]" : " [L]";
@@ -839,7 +856,7 @@ public partial class NinjaPricer
                                 : item.PriceData.MinChaosValue > 0) &&
                             (!Settings.GroundItemSettings.OnlyPriceUniquesOnGround || item.Rarity == ItemRarity.Unique))
                         {
-                            var s = FormatGroundPrice(item.PriceData);
+                            var s = FormatPriceRange(item.PriceData);
 
                             using (Graphics.SetTextScale(Settings.GroundItemSettings.GroundPriceTextScale))
                             {
@@ -847,7 +864,7 @@ public partial class NinjaPricer
                                 var textPos = new Vector2(box.Right - textSize.X, box.Top);
                                 Graphics.DrawBox(textPos, new Vector2(box.Right, box.Top + textSize.Y), Settings.GroundItemSettings.GroundPriceBackgroundColor);
                                 var defaultColor = isValuable ? Settings.VisualPriceSettings.ValuableColor : Settings.VisualPriceSettings.FontColor;
-                                Graphics.DrawText(s, textPos, GetGroundPriceColor(item.PriceData, defaultColor));
+                                Graphics.DrawText(s, textPos, GetFallbackPriceColor(item.PriceData, defaultColor));
                             }
                         }
 
@@ -917,14 +934,14 @@ public partial class NinjaPricer
                     {
                         if (item.PriceData.MinChaosValue > 0)
                         {
-                            var s = FormatGroundPrice(item.PriceData);
+                            var s = FormatPriceRange(item.PriceData);
 
                             using (Graphics.SetTextScale(Settings.GroundItemSettings.GroundPriceTextScale))
                             {
                                 var textSize = Graphics.MeasureText(s);
                                 var textPos = new Vector2(box.Right - textSize.X, box.Top);
                                 Graphics.DrawBox(textPos, textPos + textSize, Settings.GroundItemSettings.GroundPriceBackgroundColor);
-                                Graphics.DrawText(s, textPos, GetGroundPriceColor(item.PriceData, Settings.VisualPriceSettings.FontColor));
+                                Graphics.DrawText(s, textPos, GetFallbackPriceColor(item.PriceData, Settings.VisualPriceSettings.FontColor));
                             }
                         }
                     }
