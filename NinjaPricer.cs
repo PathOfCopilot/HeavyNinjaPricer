@@ -195,6 +195,11 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
             GameController.Files.ItemVisualIdentities.EntriesList.Count != 0)
         {
             mapping = GetGameFileUniqueArtMapping();
+            if (GetEmbeddedUniqueArtMapping() is { } fallback)
+            {
+                foreach (var (artPath, names) in fallback)
+                    mapping.TryAdd(artPath, names);
+            }
         }
 
         var customFilePath = Path.Join(DirectoryFullName, CustomUniqueArtMappingPath);
