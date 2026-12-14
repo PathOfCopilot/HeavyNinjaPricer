@@ -404,12 +404,20 @@ public partial class NinjaPricer
             AddText(changeText);
         }
 
-        var priceInExalt = HoveredItem.PriceData.MinChaosValue;
-        var priceInDivines = priceInExalt / DivinePrice;
-        var priceInChaos = priceInExalt / ChaosPrice;
+        var price = HoveredItem.PriceData;
+        var priceInExalt = price.MinChaosValue;
+        var chaosRate = price.FallbackChaosRate ?? ChaosPrice;
+        var showInChaos = UseChaosDisplay(chaosRate);
+        var divineRate = DivinePrice;
+        var priceInDivines = IsPositivePrice(divineRate) ? priceInExalt / divineRate : 0;
+        var priceInChaos = IsPositivePrice(chaosRate) ? priceInExalt / chaosRate : 0;
         var priceInDivinesText = priceInDivines.FormatNumber(2);
         var priceInChaosText = priceInChaos.FormatNumber(2);
-        var minPriceText = priceInExalt.FormatNumber(2, Settings.VisualPriceSettings.MaximalValueForFractionalDisplay);
+
+        void AddPrimaryPrice(int stackSize = 0, double maxExaltValue = 0) =>
+            AddText("\n" + FormatTooltipPrice(priceInExalt, showInChaos ? chaosRate : 0,
+                Settings.VisualPriceSettings.MaximalValueForFractionalDisplay, stackSize, maxExaltValue));
+
         AddSection();
         switch (HoveredItem.ItemType)
         {
@@ -427,18 +435,28 @@ public partial class NinjaPricer
             case ItemTypes.Abyss:
             case ItemTypes.Verisium:
             case ItemTypes.Idol:
+                var stackSize = Math.Max(1, HoveredItem.CurrencyInfo.StackSize);
+                if (showInChaos)
+                    AddPrimaryPrice(stackSize);
+
                 if (priceInDivines >= 0.1)
                 {
-                    var priceInDivinessPerOne = priceInDivines / HoveredItem.CurrencyInfo.StackSize;
-                    var priceInChaosPerOne = priceInChaos / HoveredItem.CurrencyInfo.StackSize;
-                    AddText(priceInDivinessPerOne >= 0.1
-                        ? $"\nDivine: {priceInDivinesText}d ({priceInDivinessPerOne.FormatNumber(2)}d per one)"
+                    var divinePerItem = priceInDivines / stackSize;
+                    AddText(divinePerItem >= 0.1
+                        ? $"\nDivine: {priceInDivinesText}d ({divinePerItem.FormatNumber(2)}d per one)"
                         : $"\nDivine: {priceInDivinesText}d");
-                    AddText(priceInChaosPerOne >= 0.1
-                        ? $"\nChaos: {priceInChaosText}c ({priceInChaosPerOne.FormatNumber(2)}c per one)"
-                        : $"\nChaos: {priceInChaosText}c");
+
+                    if (!showInChaos && priceInChaos > 0)
+                    {
+                        var chaosPerItem = priceInChaos / stackSize;
+                        AddText(chaosPerItem >= 0.1
+                            ? $"\nChaos: {priceInChaosText}c ({chaosPerItem.FormatNumber(2)}c per one)"
+                            : $"\nChaos: {priceInChaosText}c");
+                    }
                 }
-                AddText($"\nExalt: {minPriceText}ex ({(priceInExalt / HoveredItem.CurrencyInfo.StackSize).FormatNumber(2, Settings.VisualPriceSettings.MaximalValueForFractionalDisplay)}ex per one)");
+
+                if (!showInChaos)
+                    AddPrimaryPrice(stackSize);
                 break;
             case ItemTypes.UniqueAccessory:
             case ItemTypes.UniqueArmour:
@@ -456,39 +474,43 @@ public partial class NinjaPricer
                 }
 
                 AddSection();
+                if (showInChaos)
+                    AddPrimaryPrice(maxExaltValue: price.MaxChaosValue);
+
                 if (priceInDivines >= 0.1)
                 {
-                    var maxDivinePriceText = (HoveredItem.PriceData.MaxChaosValue / DivinePrice).FormatNumber(2);
-                    AddText(priceInDivinesText != maxDivinePriceText 
-                        ? $"\nDivine: {priceInDivinesText}d - {maxDivinePriceText}d" 
+                    var maxDivinePriceText = (price.MaxChaosValue / divineRate).FormatNumber(2);
+                    AddText(priceInDivinesText != maxDivinePriceText
+                        ? $"\nDivine: {priceInDivinesText}d - {maxDivinePriceText}d"
                         : $"\nDivine: {priceInDivinesText}d");
-                    
                 }
 
-                if (priceInChaos >= 0.1)
+                if (!showInChaos && priceInChaos >= 0.1)
                 {
-                    var maxChaosPriceText = (HoveredItem.PriceData.MaxChaosValue / ChaosPrice).FormatNumber(2);
+                    var maxChaosPriceText = (price.MaxChaosValue / chaosRate).FormatNumber(2);
                     AddText(priceInChaosText != maxChaosPriceText
                         ? $"\nChaos: {priceInChaosText}c - {maxChaosPriceText}c"
                         : $"\nChaos: {priceInChaosText}c");
                 }
 
-                var maxPriceText = HoveredItem.PriceData.MaxChaosValue.FormatNumber(2, Settings.VisualPriceSettings.MaximalValueForFractionalDisplay);
-                AddText(minPriceText != maxPriceText 
-                    ? $"\nExalt: {minPriceText}ex - {maxPriceText}ex" 
-                    : $"\nExalt: {minPriceText}ex");
-
+                if (!showInChaos)
+                    AddPrimaryPrice(maxExaltValue: price.MaxChaosValue);
                 break;
             case ItemTypes.SkillGem:
             case ItemTypes.UncutGem:
             case ItemTypes.Tablet:
-                if (priceInDivines >= 0.1)
-                {
-                    AddText($"\nDivine: {priceInDivinesText}d");
-                }
+                if (showInChaos)
+                    AddPrimaryPrice();
 
-                AddText($"\nExalt: {minPriceText}ex");
-                AddText($"\nChaos: {priceInChaosText}ex");
+                if (priceInDivines >= 0.1)
+                    AddText($"\nDivine: {priceInDivinesText}d");
+
+                if (!showInChaos)
+                {
+                    AddPrimaryPrice();
+                    if (priceInChaos > 0)
+                        AddText($"\nChaos: {priceInChaosText}c");
+                }
                 break;
         }
 
@@ -510,7 +532,8 @@ public partial class NinjaPricer
             if (TryGetArtifactPrice(HoveredItem, out var amount, out var artifactName))
             {
                 AddSection();
-                AddText($"\nArtifact price: ({(priceInExalt / amount * 100).FormatNumber(2)}ex per 100 {artifactName})");
+                var artifactPrice = ConvertToVisual(priceInExalt / amount * 100, chaosRate);
+                AddText($"\nArtifact price: ({artifactPrice.FormatNumber(2)}{(showInChaos ? "c" : "ex")} per 100 {artifactName})");
             }
         }
 
@@ -583,22 +606,28 @@ public partial class NinjaPricer
             .OrderByDescending(x => x.PriceData.MinChaosValue);
     }
 
-    private void DrawWorthWidget(double chaosValue, Vector2 pos, int significantDigits, Color textColor, bool drawBackground, List<CustomItem> topValueItems) => DrawWorthWidget("", false, chaosValue, pos, significantDigits, textColor, drawBackground, topValueItems);
-    private void DrawWorthWidget(string initialString, bool indent, double chaosValue, Vector2 pos, int significantDigits, Color textColor, bool drawBackground, List<CustomItem> topValueItems)
+    private void DrawWorthWidget(double exaltValue, Vector2 pos, int significantDigits, Color textColor, bool drawBackground, List<CustomItem> topValueItems) => DrawWorthWidget("", false, exaltValue, pos, significantDigits, textColor, drawBackground, topValueItems);
+    private void DrawWorthWidget(string initialString, bool indent, double exaltValue, Vector2 pos, int significantDigits, Color textColor, bool drawBackground, List<CustomItem> topValueItems)
     {
-        var text = $"{initialString}{(indent ? "\t" : "")}Exalt: {chaosValue.FormatNumber(significantDigits)}" +
-                   (DivinePrice != null
-                       ? $"\n{(indent ? "\t" : "")}Divine: {(chaosValue / DivinePrice).FormatNumber(significantDigits)}"
-                       : "") +
-                   (ChaosPrice != null
-                       ? $"\n{(indent ? "\t" : "")}Chaos: {(chaosValue / ChaosPrice).FormatNumber(significantDigits)}"
-                       : "");
+        var padding = indent ? "\t" : "";
+        var chaosRate = ChaosPrice;
+        var divineRate = DivinePrice;
+        var showInChaos = UseChaosDisplay(chaosRate);
+        var label = showInChaos ? "Chaos" : "Exalt";
+        var text = $"{initialString}{padding}{label}: {ConvertToVisual(exaltValue, chaosRate).FormatNumber(significantDigits)}";
+        if (IsPositivePrice(divineRate))
+            text += $"\n{padding}Divine: {(exaltValue / divineRate).FormatNumber(significantDigits)}";
+        if (!showInChaos && IsPositivePrice(chaosRate))
+            text += $"\n{padding}Chaos: {(exaltValue / chaosRate).FormatNumber(significantDigits)}";
+
         if (topValueItems.Count > 0)
         {
-            var maxChaosValueLength = topValueItems.Max(x => x.PriceData.MinChaosValue.FormatNumber(2, forceDecimals: true).Length);
+            var topValues = topValueItems.Select(item =>
+                (Item: item, Value: ConvertToVisual(item.PriceData.MinChaosValue, chaosRate).FormatNumber(2, forceDecimals: true))).ToList();
+            var valueWidth = topValues.Max(x => x.Value.Length);
             var topValuedTexts = string.Join("\n",
-                topValueItems.Select(x => $"{x.PriceData.MinChaosValue.FormatNumber(2, forceDecimals: true).PadLeft(maxChaosValueLength)}: {x}" +
-                                          (x.CurrencyInfo.StackSize > 0 ? $" ({x.CurrencyInfo.StackSize})" : null)));
+                topValues.Select(x => $"{x.Value.PadLeft(valueWidth)}: {x.Item}" +
+                                      (x.Item.CurrencyInfo.StackSize > 0 ? $" ({x.Item.CurrencyInfo.StackSize})" : null)));
             text += $"\nTop value:\n{topValuedTexts}";
         }
 
@@ -652,9 +681,39 @@ public partial class NinjaPricer
         return (Settings.VisualPriceSettings.FontColor, Settings.VisualPriceSettings.BackgroundColor);
     }
 
-    private double ConvertToVisual(double exaltValue)
+    private bool UseChaosDisplay(double chaosRate) =>
+        Settings.VisualPriceSettings.ShowPricesInChaos && IsPositivePrice(chaosRate);
+
+    private double ConvertToVisual(double exaltValue, double? fallbackChaosRate = null)
     {
-        return Settings.VisualPriceSettings.ShowPricesInChaos ? exaltValue / ChaosPrice : exaltValue;
+        var chaosRate = fallbackChaosRate ?? ChaosPrice;
+        return UseChaosDisplay(chaosRate) ? exaltValue / chaosRate : exaltValue;
+    }
+
+    private static string FormatTooltipPrice(double exaltValue, double chaosRate, float fractionalLimit,
+        int stackSize = 0, double maxExaltValue = 0)
+    {
+        var inChaos = IsPositivePrice(chaosRate);
+        var divisor = inChaos ? chaosRate : 1;
+        var label = inChaos ? "Chaos" : "Exalt";
+        var suffix = inChaos ? "c" : "ex";
+        var value = (exaltValue / divisor).FormatNumber(2, fractionalLimit);
+        var text = $"{label}: {value}{suffix}";
+
+        if (maxExaltValue > exaltValue)
+        {
+            var max = (maxExaltValue / divisor).FormatNumber(2, fractionalLimit);
+            if (max != value)
+                text += $" - {max}{suffix}";
+        }
+
+        if (stackSize > 0)
+        {
+            var perItem = (exaltValue / divisor / stackSize).FormatNumber(2, fractionalLimit);
+            text += $" ({perItem}{suffix} per one)";
+        }
+
+        return text;
     }
 
     private void PriceBoxOverItem(CustomItem item, RectangleF? containerBox, Color? textColor = null, Color? backgroundColor = null, StashPriceOverlayLayout layout = null)
@@ -692,7 +751,7 @@ public partial class NinjaPricer
             if (itemValue < Settings.PriceOverlaySettings.UnitValueHintThreshold) textColor = Color.Red;
         }
 
-        var itemValueVisual = ConvertToVisual(itemValue);
+        var itemValueVisual = ConvertToVisual(itemValue, item.PriceData.FallbackChaosRate);
         Graphics.DrawText(itemValueVisual.FormatNumber(Settings.VisualPriceSettings.SignificantDigits.Value), textPosition, textColor ?? overlayColors.TextColor, FontAlign.Center);
     }
 
@@ -739,13 +798,13 @@ public partial class NinjaPricer
     {
         var showInChaos = Settings.VisualPriceSettings.ShowPricesInChaos;
         var chaosRate = price.FallbackChaosRate ?? ChaosPrice;
-        var divisor = showInChaos && chaosRate > 0 ? chaosRate : 1;
+        var divisor = UseChaosDisplay(chaosRate) ? chaosRate : 1;
         var text = (price.MinChaosValue / divisor).FormatNumber(significantDigits);
         if (price.MaxChaosValue > price.MinChaosValue)
             text += $"-{(price.MaxChaosValue / divisor).FormatNumber(significantDigits)}";
 
         if (price.FallbackChaosRate != null)
-            text += showInChaos && chaosRate <= 0 ? " ex [L]" : " [L]";
+            text += showInChaos && !IsPositivePrice(chaosRate) ? " ex [L]" : " [L]";
 
         return text;
     }
