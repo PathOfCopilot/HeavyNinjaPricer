@@ -140,9 +140,10 @@ internal static class CurrencySoundCatalog
         return files;
     }
 
-    internal static bool MeetsPriceThreshold(double priceExalted, int thresholdExalted)
+    internal static bool MeetsPriceThreshold(double displayValue, int threshold)
     {
-        return double.IsFinite(priceExalted) && priceExalted > 0 && priceExalted >= thresholdExalted;
+        // Converting an exact stack back to Chaos can yield e.g. 49.99999999999999.
+        return double.IsFinite(displayValue) && displayValue > 0 && Math.Round(displayValue, 9) >= threshold;
     }
 
     internal static bool ShouldPlayDefaultSound(bool currencyAlertsEnabled, bool hasCurrencySounds, bool playDefaultWithCurrencySounds)

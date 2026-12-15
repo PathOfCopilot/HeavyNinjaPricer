@@ -815,7 +815,11 @@ public partial class NinjaPricer
         var dropKey = (worldItemId, item.EntityId);
         if (!sounds.Enabled || _namedSoundPlayedTracker.Contains(dropKey)) return;
 
-        if (!CurrencySoundCatalog.MeetsPriceThreshold(item.PriceData.MaxChaosValue, sounds.ValueThreshold.Value)) return;
+        // A missing rate must not turn a Chaos threshold into an Exalted threshold.
+        var chaosRate = item.PriceData.FallbackChaosRate ?? ChaosPrice;
+        if (Settings.VisualPriceSettings.ShowPricesInChaos && !IsPositivePrice(chaosRate)) return;
+        var dropValue = ConvertToVisual(item.PriceData.MaxChaosValue, chaosRate);
+        if (!CurrencySoundCatalog.MeetsPriceThreshold(dropValue, sounds.ValueThreshold.Value)) return;
 
         var uniqueName = item.Rarity == ItemRarity.Unique
             ? CurrencySoundCatalog.ResolveUniqueName(item.IsIdentified, item.UniqueName, item.UniqueNameCandidates)

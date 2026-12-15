@@ -360,8 +360,11 @@ public class SoundNotificationSettings
     public ButtonNode ResetEntityNotificationFlags { get; set; } = new ButtonNode();
 
     public RangeNode<float> Volume { get; set; } = new(1, 0, 2);
-    [Menu(null, "Minimum drop value in Exalted Orbs")]
+    [Menu(null, "Minimum drop value. Show Prices In Chaos switches the unit for all sounds. The number stays the same.")]
     public RangeNode<int> ValueThreshold { get; set; } = new(50, 0, 100000);
+
+    [JsonIgnore]
+    public CustomNode ThresholdCurrency { get; set; } = new();
 
     [Menu(null, "Play named alerts from the built-in currency, tablet, logbook and unique sound packs")]
     public ToggleNode PlayCurrencySounds { get; set; } = new ToggleNode(true);

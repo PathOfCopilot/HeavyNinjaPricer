@@ -79,6 +79,11 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
             (Func<BaseItemType, (double? ExaltedValue, bool IsLeague)>)GetRunestoneRewardQuote);
 
         _dropSounds = new DropSoundQueue(message => LogError(message));
+        Settings.SoundNotificationSettings.ThresholdCurrency.DrawDelegate = () =>
+        {
+            ImGui.SameLine();
+            ImGui.TextUnformatted(Settings.VisualPriceSettings.ShowPricesInChaos ? "(Chaos)" : "(Exalted)");
+        };
         Settings.SoundNotificationSettings.Enabled.OnValueChanged += (_, _) =>
         {
             if (!Settings.SoundNotificationSettings.Enabled.Value)

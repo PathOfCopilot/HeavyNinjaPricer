@@ -24,7 +24,9 @@ Currency sounds use short English folders such as `Currency`, `Runes`, `Tablets`
 
 Currency, precursor tablets, and Expedition Logbooks select a WAV by their base names. Unique drops use their identified name or the sole possible name from their item art. The included 30 uniques were selected using the Forbidden Rites market.
 
-Prices follow the active character automatically. League characters use their own league's market for prices and alerts. SSF characters use the corresponding trade market as a reference. On Standard, a missing ground quote can use the current trade league's quote, marked `[L]`. All alerts share the existing volume and Exalted Orb threshold, applied in the quote's own market. A drop without a positive quote stays silent.
+Prices follow the active character automatically. League characters use their own league's market for prices and alerts. SSF characters use the corresponding trade market as a reference. On Standard, a missing ground quote can use the current trade league's quote, marked `[L]`.
+
+All drop sounds share **Sound Notification Settings → Value Threshold**. With **Visual Price Settings → Show Prices In Chaos** on, a threshold of 10 means 10 Chaos Orbs. Turn it off and the same setting means 10 Exalted Orbs. For a price range, the upper end counts. Chaos alerts use the exchange rate from the quote's market, including `[L]` quotes. Drops stay silent without a positive price or a required exchange rate.
 
 Tablet prices are matched by rarity, and Expedition Logbook uses the market's single quote. **Play Currency Sounds** controls the included named sound packs. A matching WAV replaces the default alert. Enable **Play Default Sound With Currency Sounds** to also hear the default sound on a priced drop without a matching WAV. A named alert plays once per ground drop.
 
