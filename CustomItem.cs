@@ -225,7 +225,6 @@ public class CustomItem
                  ClassName == "SoulCore" && (
                      Path.StartsWith("Metadata/Items/SoulCores/Carved", StringComparison.Ordinal) ||
                      Path.StartsWith("Metadata/Items/SoulCores/Emergent", StringComparison.Ordinal)) ||
-                 ClassName == "Omen" && Path.StartsWith("Metadata/Items/Expedition/", StringComparison.Ordinal) ||
                  ClassName == "Expedition2Logbooks")
         {
             ItemType = ItemTypes.Expedition;
@@ -266,6 +265,7 @@ public class CustomItem
         }
         else if (ClassName == "Omen" || Path == "Metadata/Items/SoulCores/AugmentAnoint")
         {
+            // Expedition Sagas are Omens. Their quotes are in the Ritual feed, alongside other Omens.
             ItemType = ItemTypes.Omen;
         }
         else if (Path.Contains("Metadata/Items/DivinationCards"))
