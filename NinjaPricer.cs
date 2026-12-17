@@ -171,7 +171,7 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
     {
         _inspectedItem = null;
         _soundPlayedTracker.Clear();
-        _namedSoundPlayedTracker.Clear();
+        // Named alerts are scoped to the instance, which can survive a refresh or a portal trip.
         UniqueArtMapping = GetUniqueArtMapping();
         SyncCurrentLeague();
     }

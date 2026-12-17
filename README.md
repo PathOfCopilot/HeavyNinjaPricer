@@ -28,7 +28,7 @@ Prices follow the active character automatically. League characters use their ow
 
 All drop sounds share **Sound Notification Settings → Value Threshold**. With **Visual Price Settings → Show Prices In Chaos** on, a threshold of 10 means 10 Chaos Orbs. Turn it off and the same setting means 10 Exalted Orbs. For a price range, the upper end counts. Chaos alerts use the exchange rate from the quote's market, including `[L]` quotes. Drops stay silent without a positive price or a required exchange rate.
 
-Tablet prices are matched by rarity, and Expedition Logbook uses the market's single quote. **Play Currency Sounds** controls the included named sound packs. A matching WAV replaces the default alert. Enable **Play Default Sound With Currency Sounds** to also hear the default sound on a priced drop without a matching WAV. A named alert plays once per ground drop.
+Tablet prices are matched by rarity, and Expedition Logbook uses the market's single quote. **Play Currency Sounds** controls the included named sound packs. A matching WAV replaces the default alert. Enable **Play Default Sound With Currency Sounds** to also hear the default sound on a priced drop without a matching WAV. A named alert plays once per ground drop. The plugin remembers the last 4,096 named drops by map instance and ground entity, including across area refreshes and portal trips. Two separate drops of the same item still trigger two alerts.
 
 ### Drop alert playback
 

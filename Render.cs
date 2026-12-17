@@ -46,7 +46,7 @@ public partial class NinjaPricer
     private CollectiveApiData _groundPrices;
     private CollectiveApiData _groundChallengePrices;
     private readonly Dictionary<uint, bool> _soundPlayedTracker = new Dictionary<uint, bool>();
-    private readonly HashSet<(uint WorldItemId, uint ItemId)> _namedSoundPlayedTracker = new();
+    private readonly NamedDropTracker _namedSoundPlayedTracker = new();
 
     public NinjaPricer()
     {
@@ -812,8 +812,7 @@ public partial class NinjaPricer
     private void ProcessDropSound(CustomItem item, uint worldItemId)
     {
         var sounds = Settings.SoundNotificationSettings;
-        var dropKey = (worldItemId, item.EntityId);
-        if (!sounds.Enabled || _namedSoundPlayedTracker.Contains(dropKey)) return;
+        if (!sounds.Enabled || !_namedSoundPlayedTracker.CanPlay(worldItemId)) return;
 
         // A missing rate must not turn a Chaos threshold into an Exalted threshold.
         var chaosRate = item.PriceData.FallbackChaosRate ?? ChaosPrice;
@@ -829,9 +828,9 @@ public partial class NinjaPricer
             namedFile ??= CurrencySoundCatalog.Find(_uniqueSoundFiles, uniqueName) ??
                           CurrencySoundCatalog.Find(_currencySoundFiles, item.BaseName);
 
-        if (namedFile != null && dropKey != default && TryQueueDropSound(namedFile))
+        if (namedFile != null && TryQueueDropSound(namedFile))
         {
-            _namedSoundPlayedTracker.Add(dropKey);
+            _namedSoundPlayedTracker.Remember(worldItemId);
             return;
         }
 
@@ -853,6 +852,10 @@ public partial class NinjaPricer
         if (!Settings.GroundItemSettings.PriceItemsOnGround && !Settings.UniqueIdentificationSettings.ShowRealUniqueNameOnGround &&
             !Settings.GroundItemSettings.PriceHeistRewards && !(sounds.Enabled && (_soundFiles.Count > 1 ||
                 sounds.PlayCurrencySounds && (_currencySoundFiles.Count != 0 || _uniqueSoundFiles.Count != 0)))) return;
+
+        // Read once per frame before either rendering path, including during delayed area changes.
+        if (sounds.Enabled)
+            _namedSoundPlayedTracker.UseArea(GameController.IngameState.Data?.CurrentAreaHash ?? 0);
 
         if (GameController.IngameState.IngameUi.FullscreenPanels.Any(panel => panel.IsVisible))
         {
