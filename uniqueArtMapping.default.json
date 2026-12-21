@@ -24,7 +24,7 @@
     "Edyrn's Tusks"
   ],
   "Art/2DItems/Armours/BodyArmours/Uniques/TheRoadWarrior.dds": [
-    "The Immortan"
+    "The Road Warrior"
   ],
   "Art/2DItems/Armours/BodyArmours/Uniques/TitanrotCataphract.dds": [
     "Titanrot Cataphract"
@@ -33,7 +33,7 @@
     "Wandering Reliquary"
   ],
   "Art/2DItems/Armours/BodyArmours/Uniques/Kingsguard.dds": [
-    "Kingsguard"
+    "The Biting Gale"
   ],
   "Art/2DItems/Armours/BodyArmours/Uniques/GreedsEmbrace.dds": [
     "Greed's Embrace"
@@ -153,7 +153,7 @@
     "Icetomb"
   ],
   "Art/2DItems/Armours/BodyArmours/Uniques/HuskOfDreams.dds": [
-    "Husk of Dreams"
+    "Reverie"
   ],
   "Art/2DItems/Armours/BodyArmours/Uniques/VollsProtector.dds": [
     "Voll's Protector"
@@ -195,7 +195,7 @@
     "Sierran Inheritance"
   ],
   "Art/2DItems/Armours/BodyArmours/Uniques/TheDancingMirage.dds": [
-    "The Dancing Mirage"
+    "Vow of Naoma"
   ],
   "Art/2DItems/Armours/BodyArmours/Uniques/RedflareConduit.dds": [
     "Redflare Conduit"
@@ -216,7 +216,7 @@
     "Atziri's Splendour"
   ],
   "Art/2DItems/Armours/Helmets/Uniques/HornsOfBrynden.dds": [
-    "Horns of Bynden"
+    "Horns of Brynden"
   ],
   "Art/2DItems/Armours/Helmets/Uniques/WingsOfCaelyn.dds": [
     "Wings of Caelyn"
@@ -423,7 +423,7 @@
     "Valako's Vice"
   ],
   "Art/2DItems/Armours/Gloves/Uniques/AerisvanesWings.dds": [
-    "Aerisvane's Wings"
+    "Pledge of Absolution"
   ],
   "Art/2DItems/Armours/Gloves/Uniques/Gravebind.dds": [
     "Gravebind"
@@ -840,13 +840,13 @@
     "Birthright Buckle"
   ],
   "Art/2DItems/Belts/Uniques/Byrnabas.dds": [
-    "Brynabas"
+    "Byrnabas"
   ],
   "Art/2DItems/Belts/Uniques/SoulTether.dds": [
     "Soul Tether"
   ],
   "Art/2DItems/Belts/Uniques/Infernoclasp.dds": [
-    "Infernoclasp"
+    "Molten Tenet"
   ],
   "Art/2DItems/Belts/Uniques/Goregirdle.dds": [
     "Goregirdle"
@@ -963,7 +963,7 @@
     "Twisted Empyrean"
   ],
   "Art/2DItems/Weapons/OneHandWeapons/OneHandSpears/Uniques/SplinterOfLorrata.dds": [
-    "Splinter of Loratta"
+    "Splinter of Lorrata"
   ],
   "Art/2DItems/Weapons/OneHandWeapons/OneHandSpears/Uniques/ArmsLength.dds": [
     "Tyranny's Grip"
@@ -1119,16 +1119,16 @@
     "Font of Power"
   ],
   "Art/2DItems/Weapons/OneHandWeapons/Scepters/Uniques/GuidingPalmFire.dds": [
-    "Guiding Palm of the Heart",
-    "Guiding Palm"
+    "Guiding Palm",
+    "Guiding Palm of the Heart"
   ],
   "Art/2DItems/Weapons/OneHandWeapons/Scepters/Uniques/GuidingPalmCold.dds": [
-    "Guiding Palm of the Eye",
-    "Guiding Palm"
+    "Guiding Palm",
+    "Guiding Palm of the Eye"
   ],
   "Art/2DItems/Weapons/OneHandWeapons/Scepters/Uniques/GuidingPalmLightning.dds": [
-    "Guiding Palm of the Mind",
-    "Guiding Palm"
+    "Guiding Palm",
+    "Guiding Palm of the Mind"
   ],
   "Art/2DItems/Weapons/OneHandWeapons/Scepters/Uniques/OpenPalmOfTheDreamer.dds": [
     "Palm of the Dreamer"
@@ -1212,13 +1212,13 @@
     "Blessed Bonds"
   ],
   "Art/2DItems/Rings/Uniques/EmberheartSeal.dds": [
-    "Sekhema's Resolve Fire"
+    "Safrin's Resolve"
   ],
   "Art/2DItems/Rings/Uniques/RimeveilSeal.dds": [
-    "Sekhema's Resolve Cold"
+    "Eshtera's Path"
   ],
   "Art/2DItems/Rings/Uniques/StormforgedSeal.dds": [
-    "Sekhema's Resolve Lightning"
+    "Zaida's Longevity"
   ],
   "Art/2DItems/Armours/Helmets/Uniques/GlimpseOfChaos.dds": [
     "Glimpse of Chaos"
@@ -1342,5 +1342,270 @@
   ],
   "Art/2DItems/Jewels/Uniques/Voices.dds": [
     "Voices"
+  ],
+  "Art/2DItems/Amulets/Uniques/Bonemeld.dds": [
+    "Bonemeld"
+  ],
+  "Art/2DItems/Amulets/Uniques/Dreadroar.dds": [
+    "Dreadroar"
+  ],
+  "Art/2DItems/Amulets/Uniques/Fellflight.dds": [
+    "Fellflight"
+  ],
+  "Art/2DItems/Amulets/Uniques/HinekorasFarsight.dds": [
+    "Hinekora's Will"
+  ],
+  "Art/2DItems/Amulets/Uniques/Nighthowl.dds": [
+    "Nighthowl"
+  ],
+  "Art/2DItems/Amulets/Uniques/ReinsOfTheLord.dds": [
+    "Reins of the Lord"
+  ],
+  "Art/2DItems/Amulets/Uniques/VileCommunion.dds": [
+    "Vile Communion"
+  ],
+  "Art/2DItems/Armours/BodyArmours/Uniques/DaressosDefiance.dds": [
+    "Daresso's Defiance"
+  ],
+  "Art/2DItems/Armours/BodyArmours/Uniques/Sorrowshroud.dds": [
+    "Sorrowshroud"
+  ],
+  "Art/2DItems/Armours/BodyArmours/Uniques/TheLeviathan.dds": [
+    "The Leviathan"
+  ],
+  "Art/2DItems/Armours/BodyArmours/Uniques/TheWanderer.dds": [
+    "The Wanderer"
+  ],
+  "Art/2DItems/Armours/Boots/Uniques/Duskblight.dds": [
+    "Duskblight"
+  ],
+  "Art/2DItems/Armours/Boots/Uniques/KaomsRoots.dds": [
+    "Kaom's Roots"
+  ],
+  "Art/2DItems/Armours/Boots/Uniques/SevenLeagueStep.dds": [
+    "Seven-League Step"
+  ],
+  "Art/2DItems/Armours/Boots/Uniques/Shadowstep.dds": [
+    "Nightwalker"
+  ],
+  "Art/2DItems/Armours/Boots/Uniques/TorchoakStep.dds": [
+    "Torchoak Step"
+  ],
+  "Art/2DItems/Armours/Gloves/Basetypes/GlovesStr07.dds": [
+    "Caged Mammoth"
+  ],
+  "Art/2DItems/Armours/Gloves/Uniques/Darkreach.dds": [
+    "The Master's Reach"
+  ],
+  "Art/2DItems/Armours/Gloves/Uniques/HandOfTheLords.dds": [
+    "Dreamer's Benediction"
+  ],
+  "Art/2DItems/Armours/Gloves/Uniques/TheCelestialBrace.dds": [
+    "The Celestial Brace"
+  ],
+  "Art/2DItems/Armours/Helmets/Uniques/Abyssus.dds": [
+    "Abyssus"
+  ],
+  "Art/2DItems/Armours/Helmets/Uniques/DemigodsHelm.dds": [
+    "Demigod's Virtue"
+  ],
+  "Art/2DItems/Armours/Helmets/Uniques/DevotionHelm.dds": [
+    "The Honoured Dead"
+  ],
+  "Art/2DItems/Armours/Helmets/Uniques/Fidelio.dds": [
+    "Fidelio"
+  ],
+  "Art/2DItems/Armours/Helmets/Uniques/TheHallowedMonarch.dds": [
+    "The Hallowed Monarch"
+  ],
+  "Art/2DItems/Belts/Uniques/BelmundsBandolier.dds": [
+    "Belmund's Bandolier"
+  ],
+  "Art/2DItems/Belts/Uniques/Siegebreaker.dds": [
+    "Siegebreaker"
+  ],
+  "Art/2DItems/Belts/Uniques/SoleraisRadiance.dds": [
+    "Solerai's Radiance"
+  ],
+  "Art/2DItems/Currency/PrecursorTablets/PrecursorTabletAbyssUnique1.dds": [
+    "Unforeseen Consequences"
+  ],
+  "Art/2DItems/Currency/PrecursorTablets/PrecursorTabletBreachUnique1.dds": [
+    "Wraeclast Besieged"
+  ],
+  "Art/2DItems/Currency/PrecursorTablets/PrecursorTabletDeliriumUnique1.dds": [
+    "Clear Skies"
+  ],
+  "Art/2DItems/Currency/PrecursorTablets/PrecursorTabletExpeditionUnique1.dds": [
+    "Forgotten By Time"
+  ],
+  "Art/2DItems/Currency/PrecursorTablets/PrecursorTabletGenericUnique1.dds": [
+    "The Grand Project"
+  ],
+  "Art/2DItems/Currency/PrecursorTablets/PrecursorTabletGenericUnique3.dds": [
+    "Visions of Paradise"
+  ],
+  "Art/2DItems/Currency/PrecursorTablets/PrecursorTabletMasteredDomain.dds": [
+    "Mastered Domain"
+  ],
+  "Art/2DItems/Currency/PrecursorTablets/PrecursorTabletOverseerUnique1.dds": [
+    "Season of the Hunt"
+  ],
+  "Art/2DItems/Currency/PrecursorTablets/PrecursorTabletOverseerUnique2.dds": [
+    "Cruel Hegemony"
+  ],
+  "Art/2DItems/Currency/PrecursorTablets/PrecursorTabletRitualUnique1.dds": [
+    "Freedom of Faith"
+  ],
+  "Art/2DItems/Flasks/Uniques/CradleOfBlood.dds": [
+    "Cradle of Blood"
+  ],
+  "Art/2DItems/Jewels/SacredFlameJewel.dds": [
+    "Prism of Belief"
+  ],
+  "Art/2DItems/Jewels/Uniques/ConquerorsDemand.dds": [
+    "Pale Sovereign's Demand"
+  ],
+  "Art/2DItems/Offhand/Shields/Uniques/AegisAurora.dds": [
+    "Aegis Aurora"
+  ],
+  "Art/2DItems/Offhand/Shields/Uniques/Mageguard.dds": [
+    "Stalwart Ode"
+  ],
+  "Art/2DItems/Offhand/Shields/Uniques/RisenPhoenix.dds": [
+    "Rise of the Phoenix"
+  ],
+  "Art/2DItems/Offhand/Talismans/Uniques/VaalWolfTalisman.dds": [
+    "Zalatl's Ire"
+  ],
+  "Art/2DItems/Quivers/Uniques/Spinehail.dds": [
+    "Spinehail"
+  ],
+  "Art/2DItems/Quivers/Uniques/TheThaumicDraw.dds": [
+    "The Thaumic Draw"
+  ],
+  "Art/2DItems/Relics/RelicUnique1x3.dds": [
+    "The Peacemaker's Draught"
+  ],
+  "Art/2DItems/Relics/RelicUnique1x4.dds": [
+    "The Desperate Alliance"
+  ],
+  "Art/2DItems/Relics/RelicUnique2x1.dds": [
+    "The Changing Seasons"
+  ],
+  "Art/2DItems/Relics/RelicUnique2x2.dds": [
+    "The Remembered Tales"
+  ],
+  "Art/2DItems/Relics/RelicUnique3x1.dds": [
+    "The Burden of Leadership"
+  ],
+  "Art/2DItems/Relics/RelicUnique4x1.dds": [
+    "The Last Flame"
+  ],
+  "Art/2DItems/Weapons/OneHandWeapons/Daggers/Uniques/BelmundsBane.dds": [
+    "Belmund's Bane"
+  ],
+  "Art/2DItems/Weapons/OneHandWeapons/Daggers/Uniques/Headscrambler.dds": [
+    "Seske's Spoon"
+  ],
+  "Art/2DItems/Weapons/OneHandWeapons/Daggers/Uniques/Nevermelt.dds": [
+    "Winter's Bite"
+  ],
+  "Art/2DItems/Weapons/OneHandWeapons/Daggers/Uniques/TheRiver.dds": [
+    "Viper's Pledge"
+  ],
+  "Art/2DItems/Weapons/OneHandWeapons/OneHandSpears/Uniques/Depthcharge.dds": [
+    "Riptide"
+  ],
+  "Art/2DItems/Weapons/OneHandWeapons/OneHandSwords/Basetypes/1HSword01.dds": [
+    "The Dancing Dervish"
+  ],
+  "Art/2DItems/Weapons/OneHandWeapons/OneHandSwords/Uniques/Bluetongue.dds": [
+    "Bluetongue"
+  ],
+  "Art/2DItems/Weapons/OneHandWeapons/OneHandSwords/Uniques/ChayulasSword.dds": [
+    "Benevolence"
+  ],
+  "Art/2DItems/Weapons/OneHandWeapons/OneHandSwords/Uniques/DomhansDespair.dds": [
+    "Silver Wolves Heirloom"
+  ],
+  "Art/2DItems/Weapons/OneHandWeapons/OneHandSwords/Uniques/Greentusk.dds": [
+    "Greentusk"
+  ],
+  "Art/2DItems/Weapons/OneHandWeapons/OneHandSwords/Uniques/Redbeak.dds": [
+    "Redbeak"
+  ],
+  "Art/2DItems/Weapons/OneHandWeapons/OneHandSwords/Uniques/WarpedHorizon.dds": [
+    "Elysium",
+    "Requiem"
+  ],
+  "Art/2DItems/Weapons/OneHandWeapons/Scepters/Uniques/ArmOfSaresh.dds": [
+    "Hand of Weeping Black"
+  ],
+  "Art/2DItems/Weapons/OneHandWeapons/Scepters/Uniques/DeathsHand.dds": [
+    "Death's Hand"
+  ],
+  "Art/2DItems/Weapons/OneHandWeapons/Scepters/Uniques/TheSandsOfTime.dds": [
+    "The Sands of Time"
+  ],
+  "Art/2DItems/Weapons/OneHandWeapons/Wands/Uniques/Ashcaller.dds": [
+    "Ashcaller"
+  ],
+  "Art/2DItems/Weapons/OneHandWeapons/Wands/Uniques/DeadRinger.dds": [
+    "Graveturn Bell"
+  ],
+  "Art/2DItems/Weapons/OneHandWeapons/Wands/Uniques/RodOfEnervation.dds": [
+    "Grasp of Undeath"
+  ],
+  "Art/2DItems/Weapons/OneHandWeapons/Wands/Uniques/ShatteredMoon.dds": [
+    "Shattered Moon"
+  ],
+  "Art/2DItems/Weapons/TwoHandWeapons/Bows/Uniques/TheFlameOfHope.dds": [
+    "The Flame of Hope"
+  ],
+  "Art/2DItems/Weapons/TwoHandWeapons/Bows/Uniques/Windripper.dds": [
+    "Windripper"
+  ],
+  "Art/2DItems/Weapons/TwoHandWeapons/Crossbows/Uniques/ImpactCrossbow.dds": [
+    "Gatecrasher"
+  ],
+  "Art/2DItems/Weapons/TwoHandWeapons/Crossbows/Uniques/IronCommander.dds": [
+    "Ancestral Arbalest"
+  ],
+  "Art/2DItems/Weapons/TwoHandWeapons/Crossbows/Uniques/VampiricCrossbow.dds": [
+    "Penance"
+  ],
+  "Art/2DItems/Weapons/TwoHandWeapons/Staves/Uniques/ErvigsRuin.dds": [
+    "Ervig's Cane"
+  ],
+  "Art/2DItems/Weapons/TwoHandWeapons/Staves/Uniques/Screamcatcher.dds": [
+    "Screamcatcher"
+  ],
+  "Art/2DItems/Weapons/TwoHandWeapons/Staves/Uniques/ScullStaff.dds": [
+    "The Watcher in the Dark"
+  ],
+  "Art/2DItems/Weapons/TwoHandWeapons/TwoHandSwords/Unique/Agnar.dds": [
+    "Agnar"
+  ],
+  "Art/2DItems/Weapons/TwoHandWeapons/TwoHandSwords/Unique/EdgeOfConfluence.dds": [
+    "Edge of Confluence"
+  ],
+  "Art/2DItems/Weapons/TwoHandWeapons/TwoHandSwords/Unique/Hiltless.dds": [
+    "Hiltless"
+  ],
+  "Art/2DItems/Weapons/TwoHandWeapons/TwoHandSwords/Unique/IterExsilium.dds": [
+    "Echo of Kalandra"
+  ],
+  "Art/2DItems/Weapons/TwoHandWeapons/TwoHandSwords/Unique/Makoto.dds": [
+    "Makoto"
+  ],
+  "Art/2DItems/Weapons/TwoHandWeapons/TwoHandSwords/Unique/OrosSacrifice.dds": [
+    "Oro's Sacrifice"
+  ],
+  "Art/2DItems/Weapons/TwoHandWeapons/TwoHandSwords/Unique/ReachOfNight.dds": [
+    "Sable Edge"
+  ],
+  "Art/2DItems/Weapons/TwoHandWeapons/WarStaves/Uniques/AkosAnswer.dds": [
+    "Ako's Answer"
   ]
 }

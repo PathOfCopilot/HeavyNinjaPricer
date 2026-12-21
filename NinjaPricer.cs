@@ -9,6 +9,7 @@ using ExileCore2.PoEMemory.MemoryObjects;
 using ExileCore2.PoEMemory.Models;
 using Newtonsoft.Json;
 using NinjaPricer.API.PoeNinja;
+using NinjaPricer.Enums;
 using CollectiveApiData = NinjaPricer.API.PoeNinja.CollectiveApiData;
 
 namespace NinjaPricer;
@@ -55,6 +56,7 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
         {
             UniqueArtMapping = GetUniqueArtMapping();
         };
+        UniqueArtMapping = GetUniqueArtMapping();
         CustomItem.InitCustomItem(this);
         Settings.DebugSettings.ResetInspectedItem.OnPressed += () =>
         {
@@ -194,17 +196,27 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
 
     private Dictionary<string, List<string>> GetUniqueArtMapping()
     {
-        Dictionary<string, List<string>> mapping = null;
-        if (!Settings.UniqueIdentificationSettings.IgnoreGameUniqueArtMapping &&
-            GameController.Files.UniqueItemDescriptions.EntriesList.Count != 0 &&
-            GameController.Files.ItemVisualIdentities.EntriesList.Count != 0)
+        var mapping = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var excluded = Settings.UniqueIdentificationSettings.ExcludedUniques.Content
+            .Select(c => UniqueCatalog.Name(c.Value)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        void FillMissing(Dictionary<string, List<string>> source)
         {
-            mapping = GetGameFileUniqueArtMapping();
-            if (GetEmbeddedUniqueArtMapping() is { } fallback)
+            if (source == null) return;
+            foreach (var (art, names) in source)
             {
-                foreach (var (artPath, names) in fallback)
-                    mapping.TryAdd(artPath, names);
+                var key = UniqueCatalog.PathKey(art);
+                if (key.Length == 0 || mapping.ContainsKey(key) || names == null) continue;
+                var clean = names.Select(UniqueCatalog.Name).Where(s => s.Length > 0)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                if (clean.Count > 0)
+                    mapping.Add(key, clean.Where(name => !excluded.Contains(name)).ToList());
             }
+        }
+
+        if (!Settings.UniqueIdentificationSettings.IgnoreGameUniqueArtMapping)
+        {
+            try { FillMissing(GetGameFileUniqueArtMapping()); }
+            catch (Exception ex) { LogError($"Unable to read game art mapping: {ex.Message}"); }
         }
 
         var customFilePath = Path.Join(DirectoryFullName, CustomUniqueArtMappingPath);
@@ -212,7 +224,7 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
         {
             try
             {
-                mapping ??= JsonConvert.DeserializeObject<Dictionary<string, List<string>>>(File.ReadAllText(customFilePath));
+                FillMissing(JsonConvert.DeserializeObject<Dictionary<string, List<string>>>(File.ReadAllText(customFilePath)));
             }
             catch (Exception ex)
             {
@@ -220,13 +232,24 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
             }
         }
 
-        mapping ??= GetEmbeddedUniqueArtMapping();
-        mapping ??= [];
-        return mapping.ToDictionary(x => x.Key, x =>
-            x.Value.Select(str => str.Replace('’', '\''))
-            .Except(Settings.UniqueIdentificationSettings.ExcludedUniques.Content.Select(c => c.Value), 
-                StringComparer.InvariantCultureIgnoreCase)
-            .ToList());
+        FillMissing(GetEmbeddedUniqueArtMapping());
+        return mapping;
+    }
+
+    internal List<string> ResolveUniqueArt(string path, string baseName, ItemTypes type)
+    {
+        var key = UniqueCatalog.PathKey(path);
+        if (key.Length == 0) return [];
+        if (UniqueArtMapping.TryGetValue(key, out var names))
+            return names.Where(x => !x.StartsWith("Replica ", StringComparison.OrdinalIgnoreCase)).ToList();
+
+        // New art may already have a quote before the next bundled catalog update.
+        if (CollectedData is not { } data || GetMatchingUniqueData(data, type) is not { Lines: not null } feed)
+            return [];
+        return UniqueCatalog.For(feed).FromIcon(key, baseName)
+            .Where(x => !x.StartsWith("Replica ", StringComparison.OrdinalIgnoreCase))
+            .Except(Settings.UniqueIdentificationSettings.ExcludedUniques.Content.Select(c => UniqueCatalog.Name(c.Value)),
+                StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     private Dictionary<string, List<string>> GetEmbeddedUniqueArtMapping()

@@ -327,9 +327,8 @@ public partial class NinjaPricer
                 break;
             case var v when GetMatchingUniqueData(prices, v) is { Lines: not null } stashData:
             {
-                var matches = stashData.Lines
-                    .Where(x => x.PrimaryValue > 0 && (x.Name == item.UniqueName || item.UniqueNameCandidates.Contains(x.Name)))
-                    .ToList();
+                var matches = UniqueCatalog.For(stashData)
+                    .Quotes(item.BaseName, item.UniqueName, item.UniqueNameCandidates);
 
                 if (matches.Count == 1)
                 {

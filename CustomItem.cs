@@ -16,6 +16,7 @@ public class CustomItem
     public static NinjaPricer Core;
     public string BaseName;
     public string UniqueName;
+    internal readonly long RetryArtAt;
     public readonly string ClassName;
     public readonly bool IsIdentified;
     public readonly bool IsCorrupted;
@@ -102,6 +103,8 @@ public class CustomItem
                 "Dagger",
                 "Sceptre",
                 "Staff",
+                "Talisman",
+                "Warstaff",
                 "Quarterstaff",
                 "Quarterstaves",
                 "Wand",
@@ -129,17 +132,8 @@ public class CustomItem
                 IsIdentified = mods.Identified;
                 ItemLevel = mods.ItemLevel;
                 EnchantedStats = mods.EnchantedStats;
-                UniqueName = mods.UniqueName?.Replace('\x2019', '\x27');
-                if (!IsIdentified && Rarity == ItemRarity.Unique)
-                {
-                    var artPath = itemEntity.GetComponent<RenderItem>()?.ResourcePath;
-                    if (artPath != null)
-                    {
-                        UniqueNameCandidates = (Core.UniqueArtMapping.GetValueOrDefault(artPath) ?? Enumerable.Empty<string>())
-                            .Where(x => !x.StartsWith("Replica "))
-                            .ToList();
-                    }
-                }
+                if (IsIdentified && Rarity == ItemRarity.Unique)
+                    UniqueName = UniqueCatalog.Name(mods.UniqueName);
             }
 
             if (itemEntity.TryGetComponent<Sockets>(out var sockets))
@@ -178,6 +172,13 @@ public class CustomItem
             IsHovered = Core.GameController.Game.IngameState.UIHover.AsObject<NormalInventoryItem>().Address == Element?.Address;
 
             ComputeType(itemEntity);
+            if (!IsIdentified && Rarity == ItemRarity.Unique)
+            {
+                var artPath = itemEntity.GetComponent<RenderItem>()?.ResourcePath;
+                UniqueNameCandidates = Core.ResolveUniqueArt(artPath, BaseName, ItemType);
+                if (UniqueNameCandidates.Count == 0)
+                    RetryArtAt = Environment.TickCount64 + (string.IsNullOrEmpty(artPath) ? 300 : 3000);
+            }
         }
         catch (Exception exception)
         {
@@ -191,6 +192,13 @@ public class CustomItem
     {
         // sort items into types to use correct json data later from poe.ninja
         // This might need tweaking since if this catches anything other than currency.
+        // Some components are still loading when a ground label first appears.
+        if (Rarity == ItemRarity.Unique)
+        {
+            ItemType = UniqueType(ClassName);
+            if (ItemType != ItemTypes.None) return;
+        }
+
         if (Path?.StartsWith("Metadata/Items/SoulCores/RuneOfTheAncients", StringComparison.Ordinal) == true)
         {
             ItemType = ItemTypes.Rune;
@@ -316,31 +324,29 @@ public class CustomItem
         {
             ItemType = ItemTypes.UncutGem;
         }
-        else
+        else if (Rarity == ItemRarity.Unique)
         {
-            switch (Rarity) // Unique information
-            {
-                case ItemRarity.Unique when ClassName is "UtilityFlask":
-                    ItemType = ItemTypes.UniqueCharm;
-                    break;
-                case ItemRarity.Unique when ClassName is "Amulet" or "Ring" or "Belt":
-                    ItemType = ItemTypes.UniqueAccessory;
-                    break;
-                case ItemRarity.Unique when itemEntity?.HasComponent<Armour>() == true || ClassName == "Quiver":
-                    ItemType = ItemTypes.UniqueArmour;
-                    break;
-                case ItemRarity.Unique when itemEntity?.HasComponent<Flask>() == true:
-                    ItemType = ItemTypes.UniqueFlask;
-                    break;
-                case ItemRarity.Unique when ClassName == "Jewel":
-                    ItemType = ItemTypes.UniqueJewel;
-                    break;
-                case ItemRarity.Unique when IsWeapon || itemEntity?.HasComponent<Weapon>() == true:
-                    ItemType = ItemTypes.UniqueWeapon;
-                    break;
-            }
+            if (itemEntity?.HasComponent<Armour>() == true) ItemType = ItemTypes.UniqueArmour;
+            else if (itemEntity?.HasComponent<Flask>() == true) ItemType = ItemTypes.UniqueFlask;
+            else if (IsWeapon || itemEntity?.HasComponent<Weapon>() == true) ItemType = ItemTypes.UniqueWeapon;
         }
     }
+
+    internal static ItemTypes UniqueType(string className) => className switch
+    {
+        "Amulet" or "Ring" or "Belt" => ItemTypes.UniqueAccessory,
+        "UtilityFlask" => ItemTypes.UniqueCharm,
+        "LifeFlask" or "ManaFlask" => ItemTypes.UniqueFlask,
+        "TowerAugmentation" => ItemTypes.UniqueTablet,
+        "Jewel" => ItemTypes.UniqueJewel,
+        "Relic" => ItemTypes.Relic,
+        "Body Armour" or "Helmet" or "Boots" or "Gloves" or "Focus" or "Buckler" or "TowerShield"
+            or "CrestShield" or "Targe" or "Quiver" => ItemTypes.UniqueArmour,
+        "One Hand Mace" or "Two Hand Mace" or "One Hand Sword" or "Two Hand Sword" or "Spear"
+            or "Bow" or "Crossbow" or "Dagger" or "Sceptre" or "Staff" or "Warstaff" or "Quarterstaff"
+            or "Talisman" or "Wand" => ItemTypes.UniqueWeapon,
+        _ => ItemTypes.None
+    };
 
     public override string ToString()
     {

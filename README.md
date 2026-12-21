@@ -13,8 +13,13 @@ The data can then be used to price check items such as:
 
 The plugin can also show the overall worth of a stash tab or inventory.
 
-Item that aren't available in the data show 0c as price.
-Item that have multiple variants show a range between the lowest and highest cost. The plugin can't differentiate between them.
+## Unique items
+
+Unidentified drops use the game art catalog, a local backup when available and the bundled catalog. If a new icon is missing, the plugin also checks the item art and exact base in the current market data. It retries when a ground label arrives before its icon. This lookup uses data already downloaded by the plugin.
+
+Prices match both the unique name and the exact base, including Runemastered and Runeforged variants. Shared art can still give several candidates. The range covers the candidates with quotes. Check individual rolls on Trade before selling.
+
+With unknown-item warnings enabled, **CHECK ID** marks unresolved art. A missing market quote is flagged on hover. Unpriced items do not contribute to the stash total or trigger price-based alerts.
 
 ## Named drop sounds
 

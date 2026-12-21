@@ -73,6 +73,9 @@ public partial class NinjaPricer
                 worldItem.ItemEntity is { IsValid: true } groundItemEntity)
             {
                 var customItem = prevDict.GetValueOrDefault((description.Label?.Address, groundItemEntity.Address))?.Item;
+                // Do not permanently cache a missing RenderItem from the first frame.
+                if (customItem is { RetryArtAt: > 0 } && (pricesChanged || Environment.TickCount64 >= customItem.RetryArtAt))
+                    customItem = null;
                 var isNewItem = customItem == null;
                 customItem ??= new CustomItem(groundItemEntity, description.Label);
                 if (isNewItem || pricesChanged)
@@ -473,6 +476,13 @@ public partial class NinjaPricer
                         : $"\nIdentified as one of:\n{string.Join('\n', HoveredItem.UniqueNameCandidates.Select(x => $"{x}"))}");
                 }
 
+                if (HoveredItem.Rarity == ItemRarity.Unique && !IsPositivePrice(priceInExalt))
+                {
+                    if (Settings.UniqueIdentificationSettings.ShowWarningTextForUnknownUniques &&
+                        !Settings.ValuationDisablingSettings.IsValuationDisabled(HoveredItem.ItemType))
+                        AddText("\nNo quote for this variant. Check Trade.");
+                    break;
+                }
                 AddSection();
                 if (showInChaos)
                     AddPrimaryPrice(maxExaltValue: price.MaxChaosValue);
@@ -978,9 +988,9 @@ public partial class NinjaPricer
                             }
                             else if (Settings.UniqueIdentificationSettings.ShowWarningTextForUnknownUniques)
                             {
-                                const string text = "???";
+                                const string text = "CHECK ID";
                                 var ratio = GetRatio(text);
-                                DrawOnItemLabel(ratio, text, Color.Blue, Color.Red);
+                                DrawOnItemLabel(ratio, text, Color.Black, Color.Gold);
                             }
                         }
                     }
