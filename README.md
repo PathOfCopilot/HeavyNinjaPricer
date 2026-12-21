@@ -28,6 +28,7 @@ The local file `config/NinjaPricer/UniqueRollPrices.json` can set a minimum in C
   "League": "Example league",
   "MinimumChaos": 2,
   "ShowUnpriced": true,
+  "AlwaysShowBaseTypes": [],
   "Samples": [
     {
       "Name": "Example item",
@@ -43,7 +44,9 @@ The local file `config/NinjaPricer/UniqueRollPrices.json` can set a minimum in C
 
 Use the lowest comparable asking price from at least three different sellers. A label such as `0.3-12R` compares the regular quote with the starting ask for those rolls. Hover for the condition and date. The item still needs identification to check its rolls. The reference leaves stash totals and sound valuations unchanged. It expires after 48 hours. Refresh samples manually. The plugin makes no Trade requests.
 
-The minimum applies to the plugin's ground labels and sounds only in the specified league. Unique tablets always bypass this minimum, including unidentified tablets and those without a price. For other uniques, a quote or current roll reference must exceed the minimum after rounding to two decimal places. Zero disables the minimum. Other plugins can call `NinjaPrice.ShowUniqueDrop` with an item entity to check this rule. The game itself controls its own loot labels.
+The minimum applies to the plugin's ground labels and sounds only in the specified league. Unique tablets always bypass this minimum, including unidentified tablets and those without a price. The optional `AlwaysShowBaseTypes` array also exempts all uniques on the listed bases, including unidentified items. Use exact base names, such as `"Sanctuary Sword"`. These exceptions leave prices unchanged.
+
+For other uniques, a quote or current roll reference must exceed the minimum after rounding to two decimal places. Zero disables the minimum. Other plugins can call `NinjaPrice.ShowUniqueDrop` with an item entity to check this rule. The game itself controls its own loot labels.
 
 With unknown-item warnings enabled, **CHECK ID** marks unresolved art. A missing market quote is flagged on hover. Unpriced items do not contribute to the stash total or trigger price-based alerts.
 

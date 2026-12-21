@@ -18,7 +18,9 @@ internal sealed record RollAsk(string Name, string BaseType, string Condition, d
 
 internal sealed class UniqueDropPolicy
 {
-    private sealed record FileData(string League, double MinimumChaos, bool? ShowUnpriced, RollAsk[] Samples);
+    private sealed record FileData(string League, double MinimumChaos, bool? ShowUnpriced, RollAsk[] Samples,
+        string[] AlwaysShowBaseTypes);
+    private readonly HashSet<string> _alwaysShow = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(string Name, string BaseType), RollAsk> _samples = new();
     private readonly string _league;
     private readonly double _minimum;
@@ -32,6 +34,10 @@ internal sealed class UniqueDropPolicy
         _league = data.League;
         _minimum = data.MinimumChaos;
         _showUnpriced = data.ShowUnpriced ?? true;
+        foreach (var baseType in data.AlwaysShowBaseTypes ?? [])
+        {
+            if (!string.IsNullOrWhiteSpace(baseType)) _alwaysShow.Add(baseType.Trim());
+        }
         foreach (var ask in data.Samples ?? [])
         {
             if (ask == null || string.IsNullOrWhiteSpace(ask.Name) || string.IsNullOrWhiteSpace(ask.BaseType)
@@ -62,10 +68,11 @@ internal sealed class UniqueDropPolicy
         return _samples.GetValueOrDefault((name, UniqueCatalog.Name(item.BaseName)));
     }
 
-    internal bool Show(string league, double exalted, double chaosRate, RollAsk ask, ItemTypes type)
+    internal bool Show(string league, double exalted, double chaosRate, RollAsk ask, ItemTypes type, string baseType)
     {
         if (type == ItemTypes.UniqueTablet) return true;
         if (!Active(league) || _minimum == 0 || !double.IsFinite(chaosRate) || chaosRate <= 0) return true;
+        if (_alwaysShow.Contains(baseType)) return true;
         var potential = ask != null && ask.IsCurrent(DateTimeOffset.UtcNow) ? ask.Chaos : 0;
         if (!double.IsFinite(exalted) || exalted <= 0) return _showUnpriced || potential > _minimum;
         return Math.Round(Math.Max(exalted / chaosRate, potential), 2) > _minimum;
