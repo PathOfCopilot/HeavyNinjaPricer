@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json;
+using NinjaPricer.Enums;
 
 namespace NinjaPricer;
 
@@ -61,8 +62,9 @@ internal sealed class UniqueDropPolicy
         return _samples.GetValueOrDefault((name, UniqueCatalog.Name(item.BaseName)));
     }
 
-    internal bool Show(string league, double exalted, double chaosRate, RollAsk ask)
+    internal bool Show(string league, double exalted, double chaosRate, RollAsk ask, ItemTypes type)
     {
+        if (type == ItemTypes.UniqueTablet) return true;
         if (!Active(league) || _minimum == 0 || !double.IsFinite(chaosRate) || chaosRate <= 0) return true;
         var potential = ask != null && ask.IsCurrent(DateTimeOffset.UtcNow) ? ask.Chaos : 0;
         if (!double.IsFinite(exalted) || exalted <= 0) return _showUnpriced || potential > _minimum;

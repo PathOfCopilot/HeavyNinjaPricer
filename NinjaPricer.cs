@@ -41,7 +41,7 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
         if (item.Rarity != ExileCore2.Shared.Enums.ItemRarity.Unique || item.PriceData.FallbackChaosRate.HasValue ||
             Settings.ValuationDisablingSettings.IsValuationDisabled(item.ItemType)) return true;
         return _uniqueDrops.Show(_downloader.ActiveLeague, item.PriceData.MaxChaosValue, ChaosPrice,
-            item.PriceData.RollReference);
+            item.PriceData.RollReference, item.ItemType);
     }
 
     public override bool Initialise()
