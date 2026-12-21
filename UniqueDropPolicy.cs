@@ -74,7 +74,7 @@ internal sealed class UniqueDropPolicy
         if (!Active(league) || _minimum == 0 || !double.IsFinite(chaosRate) || chaosRate <= 0) return true;
         if (_alwaysShow.Contains(baseType)) return true;
         var potential = ask != null && ask.IsCurrent(DateTimeOffset.UtcNow) ? ask.Chaos : 0;
-        if (!double.IsFinite(exalted) || exalted <= 0) return _showUnpriced || potential > _minimum;
-        return Math.Round(Math.Max(exalted / chaosRate, potential), 2) > _minimum;
+        if (!double.IsFinite(exalted) || exalted <= 0) return _showUnpriced || Math.Round(potential, 2) >= _minimum;
+        return Math.Round(Math.Max(exalted / chaosRate, potential), 2) >= _minimum;
     }
 }

@@ -46,7 +46,7 @@ Use the lowest comparable asking price from at least three different sellers. A 
 
 The minimum applies to the plugin's ground labels and sounds only in the specified league. Unique tablets always bypass this minimum, including unidentified tablets and those without a price. The optional `AlwaysShowBaseTypes` array also exempts all uniques on the listed bases, including unidentified items. Use exact base names, such as `"Sanctuary Sword"`. These exceptions leave prices unchanged.
 
-For other uniques, a quote or current roll reference must exceed the minimum after rounding to two decimal places. Zero disables the minimum. Other plugins can call `NinjaPrice.ShowUniqueDrop` with an item entity to check this rule. The game itself controls its own loot labels.
+For other uniques, a quote or current roll reference must meet or exceed the minimum after rounding to two decimal places. A minimum of 2 includes items worth exactly 2 Chaos Orbs. Zero disables the minimum. Other plugins can call `NinjaPrice.ShowUniqueDrop` with an item entity to check this rule. The game itself controls its own loot labels.
 
 With unknown-item warnings enabled, **CHECK ID** marks unresolved art. A missing market quote is flagged on hover. Unpriced items do not contribute to the stash total or trigger price-based alerts.
 
