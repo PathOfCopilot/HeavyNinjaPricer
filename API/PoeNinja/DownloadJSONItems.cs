@@ -47,6 +47,7 @@ public class DataDownloader
     static readonly List<(string Name, string ApiName, Action<CollectiveApiData, ExchangeOverview> Setter)> ExchangeCategories = new()
     {
         ("Currency", "Currency", (d, v) => d.Currency = v),
+        ("Forgemarks", "Forgemarks", (d, v) => d.Forgemarks = v),
         ("Breach", "Breach", (d, v) => d.Breach = v),
         ("Delirium", "Delirium", (d, v) => d.Delirium = v),
         ("Essences", "Essences", (d, v) => d.Essences = v),

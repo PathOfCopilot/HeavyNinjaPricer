@@ -9,6 +9,7 @@ public class CollectiveApiData
     public string League { get; init; }
     public string LeagueTag { get; init; }
     public ExchangeOverview Currency { get; set; }
+    public ExchangeOverview Forgemarks { get; set; }
     public ExchangeOverview Breach { get; set; }
     public ExchangeOverview Delirium { get; set; }
     public ExchangeOverview Essences { get; set; }

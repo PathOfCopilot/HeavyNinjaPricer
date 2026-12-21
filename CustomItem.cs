@@ -203,6 +203,12 @@ public class CustomItem
         {
             ItemType = ItemTypes.Rune;
         }
+        else if (ClassName == "StackableCurrency" &&
+                 Path?.StartsWith("Metadata/Items/Currency/ConquerorsReforge", StringComparison.Ordinal) == true)
+        {
+            // Includes Sanguar Oil, which the generic currency filter excludes.
+            ItemType = Path.EndsWith("Quest", StringComparison.Ordinal) ? ItemTypes.None : ItemTypes.Currency;
+        }
         else if (ClassName == "StackableCurrency" && (
                      BaseName.EndsWith(" Alloy") ||
                      Path.StartsWith("Metadata/Items/Currency/CurrencyVerisium", StringComparison.Ordinal)))

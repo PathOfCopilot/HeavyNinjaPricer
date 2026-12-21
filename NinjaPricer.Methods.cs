@@ -284,13 +284,19 @@ public partial class NinjaPricer
                 var (pricedStack, pricedItem) = item.CurrencyInfo.IsShard && TryGetShardParent(item.BaseName, out var shardParent)
                     ? (item.CurrencyInfo.MaxStackSize > 0 ? item.CurrencyInfo.MaxStackSize : 20, shardParent)
                     : (1, item.BaseName);
-                if (prices.Currency is { } data && data.LinesByName.TryGetValue(pricedItem, out var currencySearch))
+                var data = prices.Currency;
+                if (data == null || !data.LinesByName.TryGetValue(pricedItem, out var currencySearch))
                 {
-                    item.PriceData.MinChaosValue = item.CurrencyInfo.StackSize * currencySearch.Line.PrimaryValue * data.PrimaryToExaltedRate / pricedStack;
-                    item.PriceData.ChangeInLast7Days = currencySearch.Line.Sparkline?.TotalChange ?? 0;
-                    item.PriceData.DetailsId = currencySearch.Item.DetailsId;
+                    data = prices.Forgemarks;
+                    if (data == null || !data.LinesByName.TryGetValue(pricedItem, out currencySearch))
+                        break;
                 }
 
+                var rate = data == prices.Forgemarks && data.Core?.Primary == "divine" && IsPositivePrice(prices.DivineToExaltedRate)
+                    ? prices.DivineToExaltedRate : data.PrimaryToExaltedRate;
+                item.PriceData.MinChaosValue = item.CurrencyInfo.StackSize * currencySearch.Line.PrimaryValue * rate / pricedStack;
+                item.PriceData.ChangeInLast7Days = currencySearch.Line.Sparkline?.TotalChange ?? 0;
+                item.PriceData.DetailsId = currencySearch.Item.DetailsId;
                 break;
             }
             case ItemTypes.Fragment:
