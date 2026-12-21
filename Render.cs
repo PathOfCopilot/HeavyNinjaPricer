@@ -357,7 +357,10 @@ public partial class NinjaPricer
     private void DrawItemPriceInline(CustomItem customItem, bool showUniqueRange)
     {
         var price = customItem.PriceData;
-        var text = FormatInlinePrice(price, showUniqueRange);
+        var text = customItem.Rarity == ItemRarity.Unique && !customItem.IsIdentified &&
+            price.RollReference != null && IsPositivePrice(price.MinChaosValue)
+            ? FormatPriceRange(price, Settings.VisualPriceSettings.SignificantDigits.Value)
+            : FormatInlinePrice(price, showUniqueRange);
         var textSize = Graphics.MeasureText(text);
         var topRight = customItem.Element.GetClientRectCache.TopRight;
         if (HoveredItemTooltipRect?.Intersects(new RectangleF(topRight.X - textSize.X, topRight.Y, textSize.X, textSize.Y)) ?? false)
@@ -476,6 +479,10 @@ public partial class NinjaPricer
                         : $"\nIdentified as one of:\n{string.Join('\n', HoveredItem.UniqueNameCandidates.Select(x => $"{x}"))}");
                 }
 
+                if (price.RollReference is { } sample && sample.IsCurrent(DateTimeOffset.UtcNow))
+                {
+                    AddText($"\nR: {sample.Condition}\nAsking from {sample.Chaos.FormatNumber(2)}c ({sample.Sellers} sellers, {sample.CheckedUtc:dd MMM})");
+                }
                 if (HoveredItem.Rarity == ItemRarity.Unique && !IsPositivePrice(priceInExalt))
                 {
                     if (Settings.UniqueIdentificationSettings.ShowWarningTextForUnknownUniques &&
@@ -805,13 +812,21 @@ public partial class NinjaPricer
     }
 
     private string FormatPriceRange(RelevantPriceData price, int significantDigits = 2)
+        => PriceRangeText(price, significantDigits, Settings.VisualPriceSettings.ShowPricesInChaos,
+            price.FallbackChaosRate ?? ChaosPrice);
+
+    internal static string PriceRangeText(RelevantPriceData price, int significantDigits, bool showInChaos, double chaosRate)
     {
-        var showInChaos = Settings.VisualPriceSettings.ShowPricesInChaos;
-        var chaosRate = price.FallbackChaosRate ?? ChaosPrice;
-        var divisor = UseChaosDisplay(chaosRate) ? chaosRate : 1;
+        var divisor = showInChaos && IsPositivePrice(chaosRate) ? chaosRate : 1;
         var text = (price.MinChaosValue / divisor).FormatNumber(significantDigits);
         if (price.MaxChaosValue > price.MinChaosValue)
             text += $"-{(price.MaxChaosValue / divisor).FormatNumber(significantDigits)}";
+        else if (price.FallbackChaosRate == null && price.RollReference is { } sample && sample.IsCurrent(DateTimeOffset.UtcNow) &&
+                 IsPositivePrice(chaosRate) && sample.Chaos * chaosRate > price.MinChaosValue)
+        {
+            var high = (sample.Chaos * chaosRate / divisor).FormatNumber(significantDigits);
+            if (high != text) text += $"-{high}R";
+        }
 
         if (price.FallbackChaosRate != null)
             text += showInChaos && !IsPositivePrice(chaosRate) ? " ex [L]" : " [L]";
@@ -873,7 +888,7 @@ public partial class NinjaPricer
             {
                 foreach (var (item, processingType, _, worldItemId) in _groundItems.Value)
                 {
-                    if (processingType == GroundItemProcessingType.WorldItem)
+                    if (processingType == GroundItemProcessingType.WorldItem && ShowUniqueDrop(item))
                         ProcessDropSound(item, worldItemId);
                 }
             }
@@ -912,6 +927,7 @@ public partial class NinjaPricer
             {
                 case GroundItemProcessingType.WorldItem:
                 {
+                    if (!ShowUniqueDrop(item)) break;
                     ProcessDropSound(item, worldItemId);
 
                     if (!tooltipRect.Intersects(box) && !leftPanelRect.Intersects(box) && !rightPanelRect.Intersects(box))

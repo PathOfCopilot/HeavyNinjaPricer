@@ -228,7 +228,11 @@ public partial class NinjaPricer
 
             var (prices, fallbackPrices) = _downloader.GetPrices();
             if (prices != null)
+            {
                 ApplyPrice(item, prices);
+                if (item.Rarity == ItemRarity.Unique && IsPositivePrice(item.PriceData.MinChaosValue))
+                    item.PriceData.RollReference = _uniqueDrops.Lookup(item, prices.League);
+            }
 
             if (!allowLeagueFallback || fallbackPrices == null || IsPositivePrice(item.PriceData.MinChaosValue))
                 return;
@@ -329,17 +333,21 @@ public partial class NinjaPricer
             {
                 var matches = UniqueCatalog.For(stashData)
                     .Quotes(item.BaseName, item.UniqueName, item.UniqueNameCandidates);
+                // Category snapshots can be hours apart. Use the same currency snapshot for
+                // both legs of a Divine -> Exalted -> Chaos conversion.
+                var rate = stashData.Core?.Primary == "divine" && IsPositivePrice(prices.DivineToExaltedRate)
+                    ? prices.DivineToExaltedRate : matches.Count > 0 ? stashData.PrimaryToExaltedRate : 0;
 
                 if (matches.Count == 1)
                 {
-                    item.PriceData.MinChaosValue = matches[0].PrimaryValue * stashData.PrimaryToExaltedRate;
+                    item.PriceData.MinChaosValue = matches[0].PrimaryValue * rate;
                     item.PriceData.ChangeInLast7Days = matches[0].Sparkline?.TotalChange ?? 0;
                     item.PriceData.DetailsId = matches[0].DetailsId;
                 }
                 else if (matches.Count > 1)
                 {
-                    item.PriceData.MinChaosValue = matches.Min(x => x.PrimaryValue) * stashData.PrimaryToExaltedRate;
-                    item.PriceData.MaxChaosValue = matches.Max(x => x.PrimaryValue) * stashData.PrimaryToExaltedRate;
+                    item.PriceData.MinChaosValue = matches.Min(x => x.PrimaryValue) * rate;
+                    item.PriceData.MaxChaosValue = matches.Max(x => x.PrimaryValue) * rate;
                     item.PriceData.ChangeInLast7Days = 0;
                     item.PriceData.DetailsId = matches[0].DetailsId;
                 }

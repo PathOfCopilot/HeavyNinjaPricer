@@ -19,6 +19,32 @@ Unidentified drops use the game art catalog, a local backup when available and t
 
 Prices match both the unique name and the exact base, including Runemastered and Runeforged variants. Shared art can still give several candidates. The range covers the candidates with quotes. Check individual rolls on Trade before selling.
 
+### Optional roll comparisons and ground alerts
+
+The local file `config/NinjaPricer/UniqueRollPrices.json` can set a minimum in Chaos and provide dated asking prices for specific rolls. The plugin reads it on startup and when you reload prices. Omit the file to keep the default behaviour.
+
+```json
+{
+  "League": "Example league",
+  "MinimumChaos": 2,
+  "ShowUnpriced": true,
+  "Samples": [
+    {
+      "Name": "Example item",
+      "BaseType": "Example base",
+      "Condition": "Both bonuses at 30%",
+      "Chaos": 12,
+      "Sellers": 4,
+      "CheckedUtc": "2026-01-01T10:00:00Z"
+    }
+  ]
+}
+```
+
+Use the lowest comparable asking price from at least three different sellers. A label such as `0.3-12R` compares the regular quote with the starting ask for those rolls. Hover for the condition and date. The item still needs identification to check its rolls. The reference leaves stash totals and sound valuations unchanged. It expires after 48 hours. Refresh samples manually. The plugin makes no Trade requests.
+
+The minimum applies to the plugin's ground labels and sounds only in the specified league. A quote or current roll reference must exceed it after rounding to two decimal places. Zero disables the minimum. Other plugins can call `NinjaPrice.ShowUniqueDrop` with an item entity to check this rule. The game itself controls its own loot labels.
+
 With unknown-item warnings enabled, **CHECK ID** marks unresolved art. A missing market quote is flagged on hover. Unpriced items do not contribute to the stash total or trigger price-based alerts.
 
 ## Named drop sounds

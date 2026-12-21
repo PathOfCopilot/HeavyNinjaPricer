@@ -28,6 +28,21 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
     private Dictionary<string, string> _currencySoundFiles = [];
     private Dictionary<string, string> _uniqueSoundFiles = [];
     private DropSoundQueue _dropSounds;
+    private UniqueDropPolicy _uniqueDrops = UniqueDropPolicy.Empty;
+
+    private void LoadUniqueDrops()
+    {
+        try { _uniqueDrops = UniqueDropPolicy.Load(Path.Join(ConfigDirectory, "UniqueRollPrices.json")); }
+        catch (Exception ex) { LogError($"Unable to read unique drop settings: {ex.Message}"); }
+    }
+
+    private bool ShowUniqueDrop(CustomItem item)
+    {
+        if (item.Rarity != ExileCore2.Shared.Enums.ItemRarity.Unique || item.PriceData.FallbackChaosRate.HasValue ||
+            Settings.ValuationDisablingSettings.IsValuationDisabled(item.ItemType)) return true;
+        return _uniqueDrops.Show(_downloader.ActiveLeague, item.PriceData.MaxChaosValue, ChaosPrice,
+            item.PriceData.RollReference);
+    }
 
     public override bool Initialise()
     {
@@ -36,11 +51,13 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
         _downloader.log = LogMessage;
         NinjaDirectory = Path.Join(DirectoryFullName, "NinjaData");
         Directory.CreateDirectory(NinjaDirectory);
+        LoadUniqueDrops();
 
         SyncCurrentLeague();
 
         Settings.DataSourceSettings.ReloadPrices.OnPressed += () =>
         {
+            LoadUniqueDrops();
             SyncCurrentLeague();
             _downloader.StartDataReload(forceRefresh: true);
         };
@@ -58,6 +75,13 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
         };
         UniqueArtMapping = GetUniqueArtMapping();
         CustomItem.InitCustomItem(this);
+        GameController.PluginBridge.SaveMethod("NinjaPrice.ShowUniqueDrop", (Entity e) =>
+        {
+            if (!Settings.Enable.Value || !_uniqueDrops.Active(_downloader.ActiveLeague)) return true;
+            var item = new CustomItem(e, null);
+            GetValue(item);
+            return ShowUniqueDrop(item);
+        });
         Settings.DebugSettings.ResetInspectedItem.OnPressed += () =>
         {
             _inspectedItem = null;
