@@ -19,8 +19,9 @@ internal sealed record RollAsk(string Name, string BaseType, string Condition, d
 internal sealed class UniqueDropPolicy
 {
     private sealed record FileData(string League, double MinimumChaos, bool? ShowUnpriced, RollAsk[] Samples,
-        string[] AlwaysShowBaseTypes);
+        string[] AlwaysShowBaseTypes, string[] PriceBelowMinimumBaseTypes);
     private readonly HashSet<string> _alwaysShow = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _priceBelowMinimum = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(string Name, string BaseType), RollAsk> _samples = new();
     private readonly string _league;
     private readonly double _minimum;
@@ -37,6 +38,10 @@ internal sealed class UniqueDropPolicy
         foreach (var baseType in data.AlwaysShowBaseTypes ?? [])
         {
             if (!string.IsNullOrWhiteSpace(baseType)) _alwaysShow.Add(baseType.Trim());
+        }
+        foreach (var baseType in data.PriceBelowMinimumBaseTypes ?? [])
+        {
+            if (!string.IsNullOrWhiteSpace(baseType)) _priceBelowMinimum.Add(baseType.Trim());
         }
         foreach (var ask in data.Samples ?? [])
         {
@@ -58,6 +63,10 @@ internal sealed class UniqueDropPolicy
     }
 
     internal bool Active(string league) => _league != null && _league == league;
+
+    // The game can show a shared base even when its specific unique falls below the alert threshold.
+    internal bool PriceBelowMinimum(string league, string baseType, double quote) =>
+        Active(league) && double.IsFinite(quote) && quote > 0 && _priceBelowMinimum.Contains(baseType);
 
     internal RollAsk Lookup(CustomItem item, string league)
     {

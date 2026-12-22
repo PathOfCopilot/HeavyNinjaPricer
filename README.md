@@ -29,6 +29,7 @@ The local file `config/NinjaPricer/UniqueRollPrices.json` can set a minimum in C
   "MinimumChaos": 2,
   "ShowUnpriced": true,
   "AlwaysShowBaseTypes": [],
+  "PriceBelowMinimumBaseTypes": [],
   "Samples": [
     {
       "Name": "Example item",
@@ -45,6 +46,8 @@ The local file `config/NinjaPricer/UniqueRollPrices.json` can set a minimum in C
 Use the lowest comparable asking price from at least three different sellers. A label such as `0.3-12R` compares the regular quote with the starting ask for those rolls. Hover for the condition and date. The item still needs identification to check its rolls. The reference leaves stash totals and sound valuations unchanged. It expires after 48 hours. Refresh samples manually. The plugin makes no Trade requests.
 
 The minimum applies to the plugin's ground labels and sounds only in the specified league. Unique tablets always bypass this minimum, including unidentified tablets and those without a price. The optional `AlwaysShowBaseTypes` array also exempts all uniques on the listed bases, including unidentified items. Use exact base names, such as `"Sanctuary Sword"`. These exceptions leave prices unchanged.
+
+For a shared base such as `"Pearl Ring"`, add its exact name to `PriceBelowMinimumBaseTypes` to see the price on labels already visible in the game. Below the minimum, this displays only the regular price in the normal font colour. It leaves sound alerts, unique name overlays and the plugin bridge subject to the minimum. The ground price settings still apply.
 
 For other uniques, a quote or current roll reference must meet or exceed the minimum after rounding to two decimal places. A minimum of 2 includes items worth exactly 2 Chaos Orbs. Zero disables the minimum. Other plugins can call `NinjaPrice.ShowUniqueDrop` with an item entity to check this rule. The game itself controls its own loot labels.
 

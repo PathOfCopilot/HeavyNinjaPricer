@@ -927,12 +927,15 @@ public partial class NinjaPricer
             {
                 case GroundItemProcessingType.WorldItem:
                 {
-                    if (!ShowUniqueDrop(item)) break;
-                    ProcessDropSound(item, worldItemId);
+                    var showDrop = ShowUniqueDrop(item);
+                    if (showDrop)
+                        ProcessDropSound(item, worldItemId);
+                    else if (!_uniqueDrops.PriceBelowMinimum(_downloader.ActiveLeague, item.BaseName, item.PriceData.MinChaosValue))
+                        break;
 
                     if (!tooltipRect.Intersects(box) && !leftPanelRect.Intersects(box) && !rightPanelRect.Intersects(box))
                     {
-                        var isValuable = item.PriceData.MaxChaosValue >= Settings.VisualPriceSettings.ValuableColorThreshold.Value;
+                        var isValuable = showDrop && item.PriceData.MaxChaosValue >= Settings.VisualPriceSettings.ValuableColorThreshold.Value;
 
                         if (Settings.GroundItemSettings.PriceItemsOnGround &&
                             (Settings.GroundItemSettings.OnlyPriceItemsAboveThreshold
@@ -952,7 +955,7 @@ public partial class NinjaPricer
                             }
                         }
 
-                        if (Settings.UniqueIdentificationSettings.ShowRealUniqueNameOnGround && !item.IsIdentified && item.Rarity == ItemRarity.Unique)
+                        if (showDrop && Settings.UniqueIdentificationSettings.ShowRealUniqueNameOnGround && !item.IsIdentified && item.Rarity == ItemRarity.Unique)
                         {
                             float GetRatio(string text)
                             {
