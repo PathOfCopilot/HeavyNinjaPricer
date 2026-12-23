@@ -834,8 +834,30 @@ public partial class NinjaPricer
         return text;
     }
 
-    private void ProcessDropSound(CustomItem item, uint worldItemId)
+    private static void DrawConfirmedAlert(RectangleF box)
     {
+        if (!(box.Width > 0 && box.Height > 0) || !float.IsFinite(box.Left + box.Top + box.Right + box.Bottom))
+            return;
+
+        var draw = ImGui.GetBackgroundDrawList();
+        var topLeft = new Vector2(box.Left, box.Top);
+        var bottomRight = new Vector2(box.Right, box.Bottom);
+        var start = new Vector2(box.Center.X, box.Top);
+        var end = start - new Vector2(0, Math.Clamp(box.Height * 1.5f, 36, 96));
+        var glow = Color.FromArgb(95, 255, 40, 10).ToImgui();
+        var red = Color.Red.ToImgui();
+        var white = Color.White.ToImgui();
+        draw.AddLine(start, end, glow, 12);
+        draw.AddLine(start, end, red, 5);
+        draw.AddLine(start, end, white, 2);
+        draw.AddRect(topLeft, bottomRight, glow, 0f, 9f, ImDrawFlags.None);
+        draw.AddRect(topLeft, bottomRight, red, 0f, 5f, ImDrawFlags.None);
+        draw.AddRect(topLeft, bottomRight, white, 0f, 2f, ImDrawFlags.None);
+    }
+
+    private void ProcessDropSound(CustomItem item, uint worldItemId, bool? confirmedAlert)
+    {
+        if (confirmedAlert == false) return;
         var sounds = Settings.SoundNotificationSettings;
         if (!sounds.Enabled || !_namedSoundPlayedTracker.CanPlay(worldItemId)) return;
 
@@ -889,7 +911,7 @@ public partial class NinjaPricer
                 foreach (var (item, processingType, _, worldItemId) in _groundItems.Value)
                 {
                     if (processingType == GroundItemProcessingType.WorldItem && ShowUniqueDrop(item))
-                        ProcessDropSound(item, worldItemId);
+                        ProcessDropSound(item, worldItemId, _uniqueDrops.ConfirmedAlert(item, _downloader.ActiveLeague, ChaosPrice));
                 }
             }
 
@@ -929,14 +951,18 @@ public partial class NinjaPricer
                 case GroundItemProcessingType.WorldItem:
                 {
                     var showDrop = ShowUniqueDrop(item);
+                    var confirmedAlert = _uniqueDrops.ConfirmedAlert(item, _downloader.ActiveLeague, ChaosPrice);
                     if (showDrop)
-                        ProcessDropSound(item, worldItemId);
+                        ProcessDropSound(item, worldItemId, confirmedAlert);
                     else if (!_uniqueDrops.PriceBelowMinimum(_downloader.ActiveLeague, item.BaseName, item.PriceData.MinChaosValue, altHeld))
                         break;
 
                     if (!tooltipRect.Intersects(box) && !leftPanelRect.Intersects(box) && !rightPanelRect.Intersects(box))
                     {
-                        var isValuable = showDrop && item.PriceData.MaxChaosValue >= Settings.VisualPriceSettings.ValuableColorThreshold.Value;
+                        var isValuable = showDrop && (confirmedAlert ??
+                            item.PriceData.MaxChaosValue >= Settings.VisualPriceSettings.ValuableColorThreshold.Value);
+                        if (showDrop && confirmedAlert == true)
+                            DrawConfirmedAlert(box);
 
                         if (Settings.GroundItemSettings.PriceItemsOnGround &&
                             (Settings.GroundItemSettings.OnlyPriceItemsAboveThreshold

@@ -19,7 +19,9 @@ internal sealed record RollAsk(string Name, string BaseType, string Condition, d
 internal sealed class UniqueDropPolicy
 {
     private sealed record FileData(string League, double MinimumChaos, bool? ShowUnpriced, RollAsk[] Samples,
-        string[] AlwaysShowBaseTypes, string[] PriceBelowMinimumBaseTypes);
+        string[] AlwaysShowBaseTypes, string[] PriceBelowMinimumBaseTypes,
+        Dictionary<string, double> ConfirmedAlertsChaos);
+    private readonly Dictionary<string, double> _confirmedAlerts = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _alwaysShow = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _priceBelowMinimum = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(string Name, string BaseType), RollAsk> _samples = new();
@@ -43,6 +45,11 @@ internal sealed class UniqueDropPolicy
         {
             if (!string.IsNullOrWhiteSpace(baseType)) _priceBelowMinimum.Add(baseType.Trim());
         }
+        foreach (var (baseType, threshold) in data.ConfirmedAlertsChaos ?? [])
+        {
+            if (!string.IsNullOrWhiteSpace(baseType) && double.IsFinite(threshold) && threshold > 0)
+                _confirmedAlerts[baseType.Trim()] = threshold;
+        }
         foreach (var ask in data.Samples ?? [])
         {
             if (ask == null || string.IsNullOrWhiteSpace(ask.Name) || string.IsNullOrWhiteSpace(ask.BaseType)
@@ -63,6 +70,22 @@ internal sealed class UniqueDropPolicy
     }
 
     internal bool Active(string league) => _league != null && _league == league;
+
+    // Null leaves ordinary ground colours and sounds alone. Configured bases need a single
+    // identity and the lower market quote, in the active league, without roll estimates.
+    internal bool? ConfirmedAlert(CustomItem item, string league, double exaltedPerChaos)
+    {
+        if (_confirmedAlerts.Count == 0 || !Active(league) || item.BaseName == null ||
+            item.Rarity != ExileCore2.Shared.Enums.ItemRarity.Unique ||
+            !_confirmedAlerts.TryGetValue(item.BaseName, out var minimum)) return null;
+
+        var price = item.PriceData;
+        if (price.FallbackChaosRate.HasValue || !double.IsFinite(exaltedPerChaos) || exaltedPerChaos <= 0 ||
+            !double.IsFinite(price.MinChaosValue) || price.MinChaosValue <= 0) return false;
+
+        var name = CurrencySoundCatalog.ResolveUniqueName(item.IsIdentified, item.UniqueName, item.UniqueNameCandidates);
+        return !string.IsNullOrWhiteSpace(name) && price.MinChaosValue >= minimum * exaltedPerChaos;
+    }
 
     // Alt reveals prices for visible labels without changing the alert decision.
     internal bool PriceBelowMinimum(string league, string baseType, double quote, bool altHeld) =>
