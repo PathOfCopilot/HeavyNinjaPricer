@@ -47,7 +47,7 @@ Use the lowest comparable asking price from at least three different sellers. A 
 
 The minimum applies to the plugin's ground labels and sounds only in the specified league. Unique tablets always bypass this minimum, including unidentified tablets and those without a price. The optional `AlwaysShowBaseTypes` array also exempts all uniques on the listed bases, including unidentified items. Use exact base names, such as `"Sanctuary Sword"`. These exceptions leave prices unchanged.
 
-For a shared base such as `"Pearl Ring"`, add its exact name to `PriceBelowMinimumBaseTypes` to see the price on labels already visible in the game. Below the minimum, this displays only the regular price in the normal font colour. It leaves sound alerts, unique name overlays and the plugin bridge subject to the minimum. The ground price settings still apply.
+Hold **Alt** to see prices below `MinimumChaos` on visible unique ground labels. Release Alt to restore the usual minimum. To keep prices visible for a shared base such as `"Pearl Ring"` even without Alt, add its exact name to `PriceBelowMinimumBaseTypes`. Both options show the price in the normal font colour. Sound alerts, unique name overlays and the plugin bridge still use the minimum. The ground price settings still apply.
 
 For other uniques, a quote or current roll reference must meet or exceed the minimum after rounding to two decimal places. A minimum of 2 includes items worth exactly 2 Chaos Orbs. Zero disables the minimum. Other plugins can call `NinjaPrice.ShowUniqueDrop` with an item entity to check this rule. The game itself controls its own loot labels.
 

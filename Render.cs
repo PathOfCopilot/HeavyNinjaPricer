@@ -912,6 +912,7 @@ public partial class NinjaPricer
 
     private void DrawGroundItems()
     {
+        var altHeld = ExileCore2.Input.IsKeyDown(System.Windows.Forms.Keys.Menu);
         var drawList = ImGui.GetBackgroundDrawList();
         var tooltipRect = HoveredItemTooltipRect ?? RectangleF.Empty;
         var leftPanelRect = GameController.IngameState.IngameUi.OpenLeftPanel.Address != 0
@@ -930,7 +931,7 @@ public partial class NinjaPricer
                     var showDrop = ShowUniqueDrop(item);
                     if (showDrop)
                         ProcessDropSound(item, worldItemId);
-                    else if (!_uniqueDrops.PriceBelowMinimum(_downloader.ActiveLeague, item.BaseName, item.PriceData.MinChaosValue))
+                    else if (!_uniqueDrops.PriceBelowMinimum(_downloader.ActiveLeague, item.BaseName, item.PriceData.MinChaosValue, altHeld))
                         break;
 
                     if (!tooltipRect.Intersects(box) && !leftPanelRect.Intersects(box) && !rightPanelRect.Intersects(box))

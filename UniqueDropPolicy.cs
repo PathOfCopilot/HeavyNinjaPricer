@@ -64,9 +64,10 @@ internal sealed class UniqueDropPolicy
 
     internal bool Active(string league) => _league != null && _league == league;
 
-    // The game can show a shared base even when its specific unique falls below the alert threshold.
-    internal bool PriceBelowMinimum(string league, string baseType, double quote) =>
-        Active(league) && double.IsFinite(quote) && quote > 0 && _priceBelowMinimum.Contains(baseType);
+    // Alt reveals prices for visible labels without changing the alert decision.
+    internal bool PriceBelowMinimum(string league, string baseType, double quote, bool altHeld) =>
+        Active(league) && double.IsFinite(quote) && quote > 0 &&
+        (altHeld || _priceBelowMinimum.Contains(baseType));
 
     internal RollAsk Lookup(CustomItem item, string league)
     {
