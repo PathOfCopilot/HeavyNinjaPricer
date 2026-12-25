@@ -834,6 +834,16 @@ public partial class NinjaPricer
         return text;
     }
 
+    internal static string VisibleUniquePriceText(RelevantPriceData price, bool showInChaos, double chaosRate)
+    {
+        var inChaos = showInChaos && IsPositivePrice(chaosRate);
+        var value = (price.MinChaosValue > 0 ? price.MinChaosValue : price.MaxChaosValue) / (inChaos ? chaosRate : 1);
+        // Keep small, positive prices distinct from a quoted zero.
+        var digits = value is > 0 and < 0.1 ? Math.Min(10, 2 - (int)Math.Floor(Math.Log10(value))) : 2;
+        var text = PriceRangeText(price, digits, inChaos, chaosRate);
+        return showInChaos && !inChaos ? text + " ex" : text;
+    }
+
     private static void DrawConfirmedAlert(RectangleF box)
     {
         if (!(box.Width > 0 && box.Height > 0) || !float.IsFinite(box.Left + box.Top + box.Right + box.Bottom))
@@ -857,7 +867,8 @@ public partial class NinjaPricer
 
     private void ProcessDropSound(CustomItem item, uint worldItemId, bool? confirmedAlert)
     {
-        if (confirmedAlert == false) return;
+        if (confirmedAlert == false || (_uniqueDrops.VisibleUniquePrice(item, _downloader.ActiveLeague) != null &&
+            (!item.PriceData.HasUniqueQuote || item.PriceData.MaxChaosValue <= 0))) return;
         var sounds = Settings.SoundNotificationSettings;
         if (!sounds.Enabled || !_namedSoundPlayedTracker.CanPlay(worldItemId)) return;
 
@@ -950,11 +961,13 @@ public partial class NinjaPricer
             {
                 case GroundItemProcessingType.WorldItem:
                 {
-                    var showDrop = ShowUniqueDrop(item);
+                    var visiblePrice = _uniqueDrops.VisibleUniquePrice(item, _downloader.ActiveLeague);
+                    if (visiblePrice == false) break;
+                    var showDrop = ShowUniqueDrop(item) && (visiblePrice != true || item.PriceData.MaxChaosValue > 0);
                     var confirmedAlert = _uniqueDrops.ConfirmedAlert(item, _downloader.ActiveLeague, ChaosPrice);
                     if (showDrop)
                         ProcessDropSound(item, worldItemId, confirmedAlert);
-                    else if (!_uniqueDrops.PriceBelowMinimum(_downloader.ActiveLeague, item.BaseName, item.PriceData.MinChaosValue, altHeld))
+                    else if (visiblePrice != true && !_uniqueDrops.PriceBelowMinimum(_downloader.ActiveLeague, item.BaseName, item.PriceData.MinChaosValue, altHeld))
                         break;
 
                     if (!tooltipRect.Intersects(box) && !leftPanelRect.Intersects(box) && !rightPanelRect.Intersects(box))
@@ -965,18 +978,31 @@ public partial class NinjaPricer
                             DrawConfirmedAlert(box);
 
                         if (Settings.GroundItemSettings.PriceItemsOnGround &&
-                            (Settings.GroundItemSettings.OnlyPriceItemsAboveThreshold
+                            (visiblePrice ?? (Settings.GroundItemSettings.OnlyPriceItemsAboveThreshold
                                 ? item.PriceData.MinChaosValue >= Settings.GroundItemSettings.ValueThreshold
-                                : item.PriceData.MinChaosValue > 0) &&
+                                : item.PriceData.MinChaosValue > 0)) &&
                             (!Settings.GroundItemSettings.OnlyPriceUniquesOnGround || item.Rarity == ItemRarity.Unique))
                         {
-                            var s = FormatPriceRange(item.PriceData);
+                            var s = visiblePrice == true
+                                ? VisibleUniquePriceText(item.PriceData, Settings.VisualPriceSettings.ShowPricesInChaos,
+                                    item.PriceData.FallbackChaosRate ?? ChaosPrice)
+                                : FormatPriceRange(item.PriceData);
 
                             using (Graphics.SetTextScale(Settings.GroundItemSettings.GroundPriceTextScale))
                             {
                                 var textSize = Graphics.MeasureText(s);
                                 var textPos = new Vector2(box.Right - textSize.X, box.Top);
-                                Graphics.DrawBox(textPos, new Vector2(box.Right, box.Top + textSize.Y), Settings.GroundItemSettings.GroundPriceBackgroundColor);
+                                if (visiblePrice == true)
+                                {
+                                    // Keep the price clear of the replacement name drawn over unidentified items.
+                                    var right = rightPanelRect.Width > 0 ? rightPanelRect.Left : ImGui.GetIO().DisplaySize.X;
+                                    var label = new RectangleF(box.Right + 3, box.Top, textSize.X, textSize.Y);
+                                    if (label.Right <= right && !label.Intersects(tooltipRect))
+                                        textPos.X = label.Left;
+                                    else if (box.Left - textSize.X - 3 >= leftPanelRect.Right)
+                                        textPos.X = box.Left - textSize.X - 3;
+                                }
+                                Graphics.DrawBox(textPos, textPos + textSize, Settings.GroundItemSettings.GroundPriceBackgroundColor);
                                 var defaultColor = isValuable ? Settings.VisualPriceSettings.ValuableColor : Settings.VisualPriceSettings.FontColor;
                                 Graphics.DrawText(s, textPos, GetFallbackPriceColor(item.PriceData, defaultColor));
                             }

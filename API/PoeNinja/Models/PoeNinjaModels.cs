@@ -144,8 +144,14 @@ public class StashLine
     [JsonProperty("category")]
     public string Category { get; set; }
 
+    // A missing or null quote is different from an explicit market price of zero.
     [JsonProperty("primaryValue")]
-    public double PrimaryValue { get; set; }
+    private double? _primaryValue;
+
+    [JsonIgnore]
+    public double PrimaryValue { get => _primaryValue ?? 0; set => _primaryValue = value; }
+
+    internal bool HasQuote => _primaryValue is >= 0 and < double.PositiveInfinity;
 
     [JsonProperty("listingCount")]
     public long ListingCount { get; set; }

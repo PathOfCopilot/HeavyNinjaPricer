@@ -28,6 +28,7 @@ The local file `config/NinjaPricer/UniqueRollPrices.json` can set a minimum in C
   "League": "Example league",
   "MinimumChaos": 2,
   "ShowUnpriced": true,
+  "ShowAllKnownUniquePrices": false,
   "AlwaysShowBaseTypes": [],
   "PriceBelowMinimumBaseTypes": [],
   "ConfirmedAlertsChaos": { "Wide Belt": 50 },
@@ -48,7 +49,9 @@ Use the lowest comparable asking price from at least three different sellers. A 
 
 The minimum applies to the plugin's ground labels and sounds only in the specified league. Unique tablets always bypass this minimum, including unidentified tablets and those without a price. The optional `AlwaysShowBaseTypes` array also exempts all uniques on the listed bases, including unidentified items. Use exact base names, such as `"Sanctuary Sword"`. These exceptions leave prices unchanged.
 
-Hold **Alt** to see prices below `MinimumChaos` on visible unique ground labels. Release Alt to restore the usual minimum. To keep prices visible for a shared base such as `"Pearl Ring"` even without Alt, add its exact name to `PriceBelowMinimumBaseTypes`. Both options show the price in the normal font colour. Sound alerts, unique name overlays and the plugin bridge still use the minimum. The ground price settings still apply.
+Set `ShowAllKnownUniquePrices` to `true` to show a price next to each visible unique with a market quote, including zero and small fractions. Missing quotes stay blank. With ground pricing enabled this bypasses both price display thresholds in the configured league. The game still controls label visibility, including items revealed with **Alt**. The setting does not lower alert thresholds.
+
+With the default setting, hold **Alt** to see prices below `MinimumChaos` on visible unique ground labels. Release Alt to restore the usual minimum. To keep prices visible for a shared base such as `"Pearl Ring"` even without Alt, add its exact name to `PriceBelowMinimumBaseTypes`. Both options show the price in the normal font colour. Sound alerts, unique name overlays and the plugin bridge still use the minimum. The ground price settings still apply.
 
 The optional `ConfirmedAlertsChaos` object sets a separate alert threshold in Chaos for each listed base. The example gives a unique Wide Belt a red and white frame and a short beam above its label only when the identified name or artwork points to one unique and the lowest current league quote reaches 50 Chaos. An ambiguous image, a league fallback, and a high roll estimate cannot trigger the effect. The same check gates the usual sounds, including while a panel is open. The ordinary minimum and sound settings still apply.
 

@@ -234,11 +234,12 @@ public partial class NinjaPricer
                     item.PriceData.RollReference = _uniqueDrops.Lookup(item, prices.League);
             }
 
-            if (!allowLeagueFallback || fallbackPrices == null || IsPositivePrice(item.PriceData.MinChaosValue))
+            if (!allowLeagueFallback || fallbackPrices == null || item.PriceData.HasUniqueQuote ||
+                IsPositivePrice(item.PriceData.MinChaosValue))
                 return;
 
             ApplyPrice(item, fallbackPrices);
-            if (!IsPositivePrice(item.PriceData.MinChaosValue))
+            if (!IsPositivePrice(item.PriceData.MinChaosValue) && !item.PriceData.HasUniqueQuote)
                 return;
 
             if (normalizeForRunestone && prices != null)
@@ -341,8 +342,18 @@ public partial class NinjaPricer
                     .Quotes(item.BaseName, item.UniqueName, item.UniqueNameCandidates);
                 // Category snapshots can be hours apart. Use the same currency snapshot for
                 // both legs of a Divine -> Exalted -> Chaos conversion.
-                var rate = stashData.Core?.Primary == "divine" && IsPositivePrice(prices.DivineToExaltedRate)
-                    ? prices.DivineToExaltedRate : matches.Count > 0 ? stashData.PrimaryToExaltedRate : 0;
+                if (matches.Count == 0) break;
+                var rate = stashData.Core?.Primary switch
+                {
+                    "divine" when IsPositivePrice(prices.DivineToExaltedRate) => prices.DivineToExaltedRate,
+                    "exalted" => 1,
+                    _ => stashData.Core?.Rates?.Exalted ?? 0
+                };
+                if (!IsPositivePrice(rate))
+                {
+                    if (matches.Any(x => x.PrimaryValue > 0)) break;
+                    rate = 1; // Zero in any currency is still zero.
+                }
 
                 if (matches.Count == 1)
                 {
@@ -350,19 +361,15 @@ public partial class NinjaPricer
                     item.PriceData.ChangeInLast7Days = matches[0].Sparkline?.TotalChange ?? 0;
                     item.PriceData.DetailsId = matches[0].DetailsId;
                 }
-                else if (matches.Count > 1)
+                else
                 {
                     item.PriceData.MinChaosValue = matches.Min(x => x.PrimaryValue) * rate;
                     item.PriceData.MaxChaosValue = matches.Max(x => x.PrimaryValue) * rate;
                     item.PriceData.ChangeInLast7Days = 0;
                     item.PriceData.DetailsId = matches[0].DetailsId;
                 }
-                else
-                {
-                    item.PriceData.MinChaosValue = 0;
-                    item.PriceData.ChangeInLast7Days = 0;
-                }
-
+                item.PriceData.HasUniqueQuote = double.IsFinite(item.PriceData.MinChaosValue) &&
+                                                double.IsFinite(item.PriceData.MaxChaosValue);
                 break;
             }
         }

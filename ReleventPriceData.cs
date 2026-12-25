@@ -14,6 +14,7 @@ public partial class NinjaPricer
         public string DetailsId { get; set; }
         public double? FallbackChaosRate { get; set; }
         public string FallbackLeagueTag { get; set; }
+        internal bool HasUniqueQuote { get; set; }
         internal RollAsk RollReference { get; set; }
 
         public override string ToString()

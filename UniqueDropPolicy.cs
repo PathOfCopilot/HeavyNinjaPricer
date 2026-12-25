@@ -20,7 +20,7 @@ internal sealed class UniqueDropPolicy
 {
     private sealed record FileData(string League, double MinimumChaos, bool? ShowUnpriced, RollAsk[] Samples,
         string[] AlwaysShowBaseTypes, string[] PriceBelowMinimumBaseTypes,
-        Dictionary<string, double> ConfirmedAlertsChaos);
+        Dictionary<string, double> ConfirmedAlertsChaos, bool ShowAllKnownUniquePrices);
     private readonly Dictionary<string, double> _confirmedAlerts = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _alwaysShow = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _priceBelowMinimum = new(StringComparer.OrdinalIgnoreCase);
@@ -28,6 +28,7 @@ internal sealed class UniqueDropPolicy
     private readonly string _league;
     private readonly double _minimum;
     private readonly bool _showUnpriced;
+    private readonly bool _showAllKnownUniquePrices;
 
     internal static readonly UniqueDropPolicy Empty = new();
     private UniqueDropPolicy() { }
@@ -36,6 +37,7 @@ internal sealed class UniqueDropPolicy
     {
         _league = data.League;
         _minimum = data.MinimumChaos;
+        _showAllKnownUniquePrices = data.ShowAllKnownUniquePrices;
         _showUnpriced = data.ShowUnpriced ?? true;
         foreach (var baseType in data.AlwaysShowBaseTypes ?? [])
         {
@@ -85,6 +87,14 @@ internal sealed class UniqueDropPolicy
 
         var name = CurrencySoundCatalog.ResolveUniqueName(item.IsIdentified, item.UniqueName, item.UniqueNameCandidates);
         return !string.IsNullOrWhiteSpace(name) && price.MinChaosValue >= minimum * exaltedPerChaos;
+    }
+
+    // Null preserves the normal price thresholds for other items and leagues.
+    internal bool? VisibleUniquePrice(CustomItem item, string league)
+    {
+        if (!_showAllKnownUniquePrices || !Active(league) ||
+            item.Rarity != ExileCore2.Shared.Enums.ItemRarity.Unique) return null;
+        return item.PriceData.HasUniqueQuote;
     }
 
     // Alt reveals prices for visible labels without changing the alert decision.

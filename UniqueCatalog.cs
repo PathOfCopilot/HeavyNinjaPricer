@@ -94,7 +94,7 @@ internal sealed class UniqueCatalog
     {
         if (!_bases.TryGetValue(Name(baseName), out var group)) return [];
         var known = Name(identifiedName);
-        return group.Where(x => double.IsFinite(x.PrimaryValue) && x.PrimaryValue > 0 &&
+        return group.Where(x => x.HasQuote &&
             (known.Length > 0 ? string.Equals(Name(x.Name), known, StringComparison.OrdinalIgnoreCase)
                 : candidates.Contains(Name(x.Name), StringComparer.OrdinalIgnoreCase))).ToList();
     }
