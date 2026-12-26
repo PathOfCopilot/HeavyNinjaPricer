@@ -15,6 +15,8 @@ The plugin can also show the overall worth of a stash tab or inventory.
 
 ## Unique items
 
+Reward panels can call `NinjaPrice.GetUniqueQuote` through PluginBridge as `Func<Entity, (double MinEx, double MaxEx)?>`. It returns the active market's price range in Exalted Orbs, including known zero prices. A single price has two equal endpoints. A missing quote or a non-unique item returns `null`. Ground alert thresholds do not apply.
+
 Unidentified drops use the game art catalog, a local backup when available and the bundled catalog. If a new icon is missing, the plugin also checks the item art and exact base in the current market data. It retries when a ground label arrives before its icon. This lookup uses data already downloaded by the plugin.
 
 Prices match both the unique name and the exact base, including Runemastered and Runeforged variants. Shared art can still give several candidates. The range covers the candidates with quotes. Check individual rolls on Trade before selling.

@@ -93,6 +93,8 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
             GetValue(customItem);
             return customItem.PriceData.MinChaosValue;
         });
+        GameController.PluginBridge.SaveMethod("NinjaPrice.GetUniqueQuote",
+            (Func<Entity, (double MinEx, double MaxEx)?>)GetUniqueQuote);
         GameController.PluginBridge.SaveMethod("NinjaPrice.GetBaseItemTypeValue", (BaseItemType baseItemType) =>
         {
             SyncCurrentLeague();
@@ -200,6 +202,19 @@ public partial class NinjaPricer : BaseSettingsPlugin<NinjaPricerSettings>
         // Named alerts are scoped to the instance, which can survive a refresh or a portal trip.
         UniqueArtMapping = GetUniqueArtMapping();
         SyncCurrentLeague();
+    }
+
+    // Unlike GetValue, a missing quote must not look like a known zero.
+    // Keep both ends of a shared-art price range, in the active market only.
+    private (double MinEx, double MaxEx)? GetUniqueQuote(Entity entity)
+    {
+        if (entity == null || !Settings.Enable.Value) return null;
+        SyncCurrentLeague();
+        var item = new CustomItem(entity, null);
+        if (item.Rarity != ExileCore2.Shared.Enums.ItemRarity.Unique) return null;
+        GetValue(item);
+        var price = item.PriceData;
+        return price.HasUniqueQuote ? (price.MinChaosValue, price.MaxChaosValue) : null;
     }
 
     private void SyncCurrentLeague()
